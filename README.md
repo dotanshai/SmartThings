@@ -54,7 +54,7 @@ Install from the **Shai D. Shared Drivers** channel:
 | Shabbat Switch | [Invite link](https://invitations.smartthings.com/schemaApp/b270b129-8d22-4e65-904e-6805c5669c7a) | 2026-11-29 | [code](schemas/shabbat-switch) |
 | Tadiran AC | [Invite link](https://invitations.smartthings.com/schemaApp/a628c756-db56-43fa-a941-5736965262be) | 2026-11-29 | [code](schemas/tadiran-ac) |
 | Tornado AC | [Invite link](https://invitations.smartthings.com/schemaApp/b35a7966-cbfa-4949-a96c-7747683f39e4) | 2026-11-29 | [code](schemas/tornado-ac) |
-| Electra AC | [Invite link](https://invitations.smartthings.com/schemaApp/4ca11785-2aed-4d43-8ddc-07989a6305d6) | 2026-11-29 | [code](schemas/electra-ac) |
+| Electra AC | [Invite link](https://invitations.smartthings.com/schemaApp/a5857cc5-9cfb-4603-a7f2-bf75c4c50bee) | 2026-12-28 | [code](schemas/electra-ac) |
 | Oref Alert (Pikud HaOref) | [Invite link](https://invitations.smartthings.com/schemaApp/f1f3bde9-df3c-494c-9829-309572a4a9a4) | 2026-11-29 | [docs](schemas/oref-alert) |
 | PalGate | [Invite link](https://invitations.smartthings.com/schemaApp/47903f19-c9a8-41b8-b061-70ed8bc578e2) | 2026-12-13 | [code](schemas/palgate) |
 

@@ -17,9 +17,12 @@ const DYNAMO_REGION = process.env.DYNAMO_REGION || 'us-east-1';
 const ST_CLIENT_ID = process.env.ST_CLIENT_ID;
 const ST_CLIENT_SECRET = process.env.ST_CLIENT_SECRET;
 // Device profiles (chosen per device at discovery). Devices linked earlier stay on Tadiran v8 ("v8").
-const PROFILE_STD = 'f9ca0e97-5909-4d51-8762-68e54046a5d0'; // "Electra AC"    - no Light/Mute
-const PROFILE_RA  = '4ffc1df5-a8f4-4372-85f4-8c4df3238527'; // "Electra AC RA" - + Return Air row
-const profileIdFor = (kind) => (kind === 'ra' ? PROFILE_RA : PROFILE_STD);
+const PROFILE_STD = '05884609-6321-48ff-b27e-f43c87446762'; // "Electra AC"    - no Light/Mute
+const PROFILE_RA  = '4947f93b-47a8-47cc-aab9-305381576db3'; // "Electra AC RA" - + Return Air row
+// v4 profiles = v3 + st.thermostatSetpoint (SharpTools small tile shows the set temperature in every mode)
+const PROFILE_STD4 = 'b56d7ea0-1db3-4473-a5ed-f3ba17ad9e2b'; // "Electra AC v4"
+const PROFILE_RA4  = 'c7a938eb-59de-4b3c-86f1-780432e5f8ac'; // "Electra AC RA v4"
+const profileIdFor = (kind) => ({ std: PROFILE_STD, ra: PROFILE_RA, std4: PROFILE_STD4, ra4: PROFILE_RA4 }[kind] || PROFILE_STD4);
 const OAUTH_CLIENT_ID = process.env.OAUTH_CLIENT_ID;
 const OAUTH_CLIENT_SECRET = process.env.OAUTH_CLIENT_SECRET;
 const ENC_KEY = process.env.ENC_KEY;                         // 64 hex chars - SAME value in both regions
@@ -36,6 +39,8 @@ const SID_MIN_GAP_MS = 5 * 60 * 1000;       // requesting a sid more often than 
 const MIN_TEMP = 16, MAX_TEMP = 30;
 
 const ELECTRA_MODES = ['COOL', 'HEAT', 'AUTO', 'DRY', 'FAN'];
+const MODE_TO_STD = { COOL: 'cool', HEAT: 'heat', AUTO: 'auto', DRY: 'dryair', FAN: 'fanonly' };
+const STD_TO_MODE = { cool: 'COOL', heat: 'HEAT', auto: 'AUTO', dryair: 'DRY', fanonly: 'FAN', emergencyheat: 'HEAT', 'emergency heat': 'HEAT' };
 const FAN_TO_ST = { LOW: 'LOW', MED: 'MEDIUM', HIGH: 'HIGH', AUTO: 'AUTO' };
 const ST_TO_FAN = { AUTO: 'AUTO', LOW: 'LOW', MEDIUM: 'MED', MEDIUM_HIGH: 'HIGH', HIGH: 'HIGH' };
 
@@ -219,8 +224,45 @@ function isOn(oper) {
   return oper.AC_MODE !== 'STBY';
 }
 
+// ---- Separate heat / cool setpoints (thermostat-style) ----
+// Electra has ONE set temperature. We remember a heating and a cooling setpoint per device and
+// apply the right one when the mode changes. The A/C's actual SPT is authoritative for the
+// side that matches its current mode (so changes from the Electra app / remote are picked up).
+const isHeatMode = (m) => m === 'HEAT';
+function resolveSetpoints(record, id, oper) {
+  const spt = clamp(parseInt(oper.SPT, 10) || 24, MIN_TEMP, MAX_TEMP);
+  const cur = (record && record.deviceSetpoints && record.deviceSetpoints[id]) || {};
+  const sp = { heat: typeof cur.heat === 'number' ? cur.heat : spt, cool: typeof cur.cool === 'number' ? cur.cool : spt };
+  if (isHeatMode(oper.AC_MODE)) sp.heat = spt;
+  else if (ELECTRA_MODES.includes(oper.AC_MODE)) sp.cool = spt; // STBY (central unit off): mode unknown, keep both
+  return { sp, changed: sp.heat !== cur.heat || sp.cool !== cur.cool };
+}
+// Electra telemetry lags several seconds behind a command. Within this window after we sent a
+// command, our own last-sent OPER is more accurate than telemetry - use it as the base, so quick
+// successive commands (e.g. SharpTools: setpoint then mode) don't revert each other.
+const LAST_SENT_TRUST_MS = 90 * 1000;
+function lastSentOper(record, id) {
+  const ls = record && record.lastSent && record.lastSent[id];
+  return ls && Date.now() - ls.at < LAST_SENT_TRUST_MS ? ls.oper : null;
+}
+async function saveLastSent(record, id, oper) {
+  if (!record || !record.accessToken) return;
+  record.lastSent = { ...(record.lastSent || {}), [id]: { oper, at: Date.now() } };
+  try { await updateFields(record.accessToken, { lastSent: record.lastSent }); }
+  catch (e) { console.warn('saveLastSent failed:', e.message); }
+}
+async function saveSetpoints(record, id, sp) {
+  if (!record || !record.accessToken) return;
+  const cur = (record.deviceSetpoints || {})[id] || {};
+  if (cur.heat === sp.heat && cur.cool === sp.cool) return;
+  record.deviceSetpoints = { ...(record.deviceSetpoints || {}), [id]: { heat: sp.heat, cool: sp.cool } };
+  try { await updateFields(record.accessToken, { deviceSetpoints: record.deviceSetpoints }); }
+  catch (e) { console.warn('saveSetpoints failed:', e.message); }
+}
+
 // kind: 'v8' (legacy Tadiran profile), 'std' ("Electra AC"), 'ra' ("Electra AC RA")
-function stateToStates(st, extId, kind = 'v8') {
+function stateToStates(st, extId, kind = 'v8', sp = null) {
+  const v4 = /4$/.test(kind); kind = kind.replace(/4$/, ''); // 'std4'/'ra4' = v4 profiles
   const { oper, measured, rat } = st;
   const on = isOn(oper) ? 'on' : 'off';
   const setInt = clamp(parseInt(oper.SPT, 10) || 24, MIN_TEMP, MAX_TEMP);
@@ -229,7 +271,7 @@ function stateToStates(st, extId, kind = 'v8') {
   // so a successful telemetry read means online; read failures mark offline in the handlers.
   const states = [
     { capability: 'st.switch', attribute: 'switch', value: on },
-    { capability: 'st.thermostatCoolingSetpoint', attribute: 'coolingSetpoint', value: setInt, unit: 'C' },
+    { capability: 'st.thermostatCoolingSetpoint', attribute: 'coolingSetpoint', value: (sp && kind !== 'v8') ? sp.cool : setInt, unit: 'C' },
     { capability: 'vehiclepatch55148.acTemperature', attribute: 'tempSet', value: setInt },
     { capability: 'vehiclepatch55148.acMode', attribute: 'mode', value: mode },
     { capability: 'vehiclepatch55148.acFanSpeed', attribute: 'fanSpeed', value: FAN_TO_ST[oper.FANSPD] || 'AUTO' },
@@ -249,6 +291,15 @@ function stateToStates(st, extId, kind = 'v8') {
     states.push({ capability: 'vehiclepatch55148.acTurbo', attribute: 'switch', value: onOff('TURBO') });
   }
   if (kind !== 'v8') { // new Electra profiles
+    // Standard thermostat capabilities - for SharpTools / Google / Alexa and standard routine options
+    states.push({ capability: 'st.thermostatHeatingSetpoint', attribute: 'heatingSetpoint', value: sp ? sp.heat : setInt, unit: 'C' });
+    states.push({ capability: 'st.thermostatMode', attribute: 'thermostatMode', value: on === 'on' ? (MODE_TO_STD[mode] || 'auto') : 'off' });
+    states.push({ capability: 'st.thermostatMode', attribute: 'supportedThermostatModes', value: ['cool', 'heat', 'auto', 'dryair', 'fanonly', 'off'] });
+    // v4 only: single "current" setpoint (SharpTools small thermostat tile reads it first, in every mode).
+    // Cleared (null) while off so the tile shows the power icon instead of a temperature.
+    if (v4) states.push(on === 'on'
+      ? { capability: 'st.thermostatSetpoint', attribute: 'thermostatSetpoint', value: setInt, unit: 'C' }
+      : { capability: 'st.thermostatSetpoint', attribute: 'thermostatSetpoint', value: null });
     states.push({ capability: 'vehiclepatch55148.acSleep', attribute: 'switch', value: onOff('SLEEP') });
     states.push({ capability: 'vehiclepatch55148.acShabbat', attribute: 'switch', value: onOff('SHABAT') });
     states.push({ capability: 'vehiclepatch55148.acIfeel', attribute: 'switch', value: onOff('IFEEL') });
@@ -272,17 +323,22 @@ const kindOf = (record, id) => (record.deviceProfiles && record.deviceProfiles[i
 
 // Units reporting both sensors get the Return Air profile
 async function detectKind(s, id) {
-  try { const st = await s.getState(id); return st.calc !== null && st.rat !== null ? 'ra' : 'std'; }
-  catch (e) { if (e.electra) throw e; return 'std'; }
+  try { const st = await s.getState(id); return st.calc !== null && st.rat !== null ? 'ra4' : 'std4'; }
+  catch (e) { if (e.electra) throw e; return 'std4'; }
 }
 
 function addStates(dev, states) {
-  for (const s of states) dev.addState('main', s.capability, s.attribute, s.value, s.unit);
+  for (const s of states) { if (s.value === null) continue; dev.addState('main', s.capability, s.attribute, s.value, s.unit); }
 }
 
 // Applies SmartThings commands to a copy of the current OPER. Returns { oper, changed }.
-function applyCommands(currentOper, commands) {
+function applyCommands(currentOper, commands, spIn) {
   const o = { ...currentOper };
+  const spt0 = clamp(parseInt(o.SPT, 10) || 24, MIN_TEMP, MAX_TEMP);
+  const sp = spIn ? { ...spIn } : { heat: spt0, cool: spt0 };
+  const toTemp = (v) => Math.round(clamp(Number(v), MIN_TEMP, MAX_TEMP));
+  // switching mode -> apply the remembered setpoint for that side
+  const applyModeSetpoint = (em) => set('SPT', String(isHeatMode(em) ? sp.heat : sp.cool));
   let changed = false, handled = false;
   const set = (k, v) => { handled = true; if (o[k] !== v) { o[k] = v; changed = true; } };
   const hasOnOff = 'TURN_ON_OFF' in o;
@@ -297,11 +353,40 @@ function applyCommands(currentOper, commands) {
       case 'st.switch:off':
         if (hasOnOff) set('TURN_ON_OFF', 'OFF'); else set('AC_MODE', 'STBY');
         break;
-      case 'vehiclepatch55148.acTemperature:setTempSet':
-      case 'st.thermostatCoolingSetpoint:setCoolingSetpoint':
-        set('SPT', String(Math.round(clamp(Number(a), MIN_TEMP, MAX_TEMP)))); break;
+      case 'st.thermostatMode:setThermostatMode':
+      case 'st.thermostatMode:cool':
+      case 'st.thermostatMode:heat':
+      case 'st.thermostatMode:auto':
+      case 'st.thermostatMode:emergencyHeat':
+      case 'st.thermostatMode:off': {
+        const m = c.command === 'setThermostatMode' ? String(a || '').toLowerCase() : c.command.toLowerCase();
+        if (m === 'off') { if (hasOnOff) set('TURN_ON_OFF', 'OFF'); else set('AC_MODE', 'STBY'); break; }
+        const em = STD_TO_MODE[m];
+        if (!em) { console.log('Unsupported thermostat mode:', a); break; }
+        set('AC_MODE', em);
+        if (hasOnOff) set('TURN_ON_OFF', 'ON');
+        applyModeSetpoint(em);
+        break;
+      }
+      case 'vehiclepatch55148.acTemperature:setTempSet': {
+        // direct A/C temperature -> also becomes the remembered setpoint of the current side
+        const t = toTemp(a);
+        set('SPT', String(t));
+        if (isHeatMode(o.AC_MODE)) sp.heat = t; else sp.cool = t;
+        break;
+      }
+      case 'st.thermostatHeatingSetpoint:setHeatingSetpoint': {
+        const t = toTemp(a); sp.heat = t;
+        if (isHeatMode(o.AC_MODE)) set('SPT', String(t));   // only sent to the A/C when it's heating
+        break;
+      }
+      case 'st.thermostatCoolingSetpoint:setCoolingSetpoint': {
+        const t = toTemp(a); sp.cool = t;
+        if (ELECTRA_MODES.includes(o.AC_MODE) && !isHeatMode(o.AC_MODE)) set('SPT', String(t)); // only when cooling/dry/fan/auto
+        break;
+      }
       case 'vehiclepatch55148.acMode:setMode':
-        if (ELECTRA_MODES.includes(a)) set('AC_MODE', a); break;
+        if (ELECTRA_MODES.includes(a)) { set('AC_MODE', a); applyModeSetpoint(a); } break;
       case 'vehiclepatch55148.acFanSpeed:setFanSpeed':
         if (a in ST_TO_FAN) set('FANSPD', ST_TO_FAN[a]); break;
       case 'vehiclepatch55148.acSwingUpDown:setSwitch':
@@ -319,7 +404,7 @@ function applyCommands(currentOper, commands) {
       default: console.log('Unhandled/unsupported command:', c.capability, c.command);
     }
   }
-  return { oper: o, changed, handled };
+  return { oper: o, changed, handled, sp };
 }
 
 // =====================================================================
@@ -359,8 +444,12 @@ const connector = new SchemaConnector()
         const dev = response.addDevice(id);
         try {
           const st = await s.getState(id);
+          const recent = lastSentOper(record, id);
+          if (recent) st.oper = recent;   // telemetry not caught up yet
           console.log('STATE REFRESH -', id, JSON.stringify(st));
-          addStates(dev, stateToStates(st, id, kindOf(record, id)));
+          const { sp } = resolveSetpoints(record, id, st.oper);
+          await saveSetpoints(record, id, sp);
+          addStates(dev, stateToStates(st, id, kindOf(record, id), sp));
         } catch (e) {
           if (e.electra) throw e; // let withElectra refresh the sid
           console.error('STATE REFRESH failed for', id, e.message);
@@ -377,12 +466,18 @@ const connector = new SchemaConnector()
       const id = cmd.externalDeviceId;
       const dev = response.addDevice(id);
       try {
+        let cmdSp = null;
         const st = await withElectra(accessToken, record, async (s) => {
           const cur = await s.getState(id);
-          const { oper, changed, handled } = applyCommands(cur.oper, cmd.commands || []);
+          const recent = lastSentOper(record, id);
+          if (recent) { console.log('COMMAND - using last-sent OPER (telemetry may lag)'); cur.oper = recent; }
+          const { sp: sp0 } = resolveSetpoints(record, id, cur.oper);
+          const { oper, changed, handled, sp } = applyCommands(cur.oper, cmd.commands || [], sp0);
+          cmdSp = sp;
           // Always send a recognized command, even if telemetry says it's already in that state
           // (telemetry can lag behind the real A/C).
           if (handled) {
+            await saveLastSent(record, id, oper);
             try {
               await s.setOper(id, oper);
             } catch (e) {
@@ -396,7 +491,8 @@ const connector = new SchemaConnector()
           console.log('COMMAND - handled:', handled, 'changed:', changed, 'OPER now', JSON.stringify(oper));
           return { ...cur, oper, timeDelta: 0 }; // optimistic: report what we just sent
         });
-        addStates(dev, stateToStates(st, id, kindOf(record, id)));
+        if (cmdSp) await saveSetpoints(record, id, cmdSp);
+        addStates(dev, stateToStates(st, id, kindOf(record, id), cmdSp));
       } catch (e) {
         console.error('COMMAND failed:', e.message);
         dev.setError(e.message, DeviceErrorTypes.DEVICE_UNAVAILABLE);
@@ -462,9 +558,11 @@ async function syncOne(rec) {
       if (!known.has(id)) { newKinds[id] = await detectKind(s, id); continue; } // state pushed next cycle
       try {
         const st = await s.getState(id);
+        const recent = lastSentOper(rec, id);
+        if (recent) st.oper = recent;
         out.push({
           externalDeviceId: id,
-          states: stateToStates(st, id, kindOf(rec, id)).map(x => ({
+          states: stateToStates(st, id, kindOf(rec, id), await (async () => { const { sp } = resolveSetpoints(rec, id, st.oper); await saveSetpoints(rec, id, sp); return sp; })()).map(x => ({
             component: 'main', capability: x.capability, attribute: x.attribute, value: x.value,
             ...(x.unit ? { unit: x.unit } : {})
           }))
@@ -516,8 +614,8 @@ async function syncOne(rec) {
       console.error('SYNC DEBUG - payload:', JSON.stringify(deviceState).slice(0, 3000));
     } catch (e2) { console.error('SYNC DEBUG failed:', e2.message); }
     // Fallback: resend without the newest capabilities so the basic values keep working
-    const NEW = /acSleep|acShabbat|acIfeel|acFilter|acReturnAir/;
-    const slim = deviceState.map(d => ({ ...d, states: d.states.filter(x => !NEW.test(x.capability)) }));
+    const NEW = /acSleep|acShabbat|acIfeel|acFilter|acReturnAir|thermostatSetpoint/;
+    const slim = deviceState.map(d => ({ ...d, states: d.states.filter(x => x.value !== null && !NEW.test(x.capability)) }));
     await new StateUpdateRequest(ST_CLIENT_ID, ST_CLIENT_SECRET)
       .updateState(rec.callbackUrls, refreshed || rec.callbackAuthentication, slim, (auth) => { refreshed = auth; });
     if (refreshed) await updateFields(rec.accessToken, { callbackAuthentication: refreshed });
@@ -729,8 +827,39 @@ async function handleToken(event) {
 // =====================================================================
 // Main entry point
 // =====================================================================
+// One-off: move existing devices to the v4 profiles in place (proactive re-discovery with the new
+// profile id), or back to v3 (revert). Invoke with {"migrateV4":["<electraId>"]} / {"revertV4":[...]}.
+async function setV4(ids, toV4) {
+  const out = [];
+  for (const rec of await scanAllRecords()) {
+    const mine = (rec.knownDeviceIds || []).filter(id => ids.includes(id));
+    if (!mine.length || !rec.callbackUrls || !rec.callbackAuthentication || !rec.tokenEnc) continue;
+    const kinds = { ...(rec.deviceProfiles || {}) };
+    const names = await withElectra(rec.accessToken, rec, async (s) => {
+      const m = {}; for (const d of await s.listDevices()) m[String(d.id)] = d; return m;
+    });
+    const req = new DiscoveryRequest(ST_CLIENT_ID, ST_CLIENT_SECRET);
+    for (const id of mine) {
+      const base = String(kinds[id] || 'std').replace(/4$/, '');
+      if (base === 'v8') { out.push(`${id}: legacy v8 - skipped`); continue; }
+      kinds[id] = toV4 ? base + '4' : base;
+      const d = names[id] || {};
+      req.addDevice(new DiscoveryDevice(id, d.name || 'Electra AC', profileIdFor(kinds[id]))
+        .manufacturerName('Electra').modelName(String(d.model || 'Electra AC')));
+      out.push(`${id}: ${kinds[id]} -> ${profileIdFor(kinds[id])}`);
+    }
+    let refreshed = null;
+    await req.sendDiscovery(rec.callbackUrls, rec.callbackAuthentication, (auth) => { refreshed = auth; });
+    await updateFields(rec.accessToken, { deviceProfiles: kinds, ...(refreshed ? { callbackAuthentication: refreshed } : {}) });
+  }
+  console.log('SETV4', toV4, JSON.stringify(out));
+  return out;
+}
+
 exports.handler = async (event, context) => {
   if (event.source === 'aws.events' || event.sync === true) return runSync();
+  if (Array.isArray(event.migrateV4)) return setV4(event.migrateV4.map(String), true);
+  if (Array.isArray(event.revertV4)) return setV4(event.revertV4.map(String), false);
 
   if (event.requestContext) {
     const path = event.rawPath || event.path || '';
@@ -749,4 +878,4 @@ exports.handler = async (event, context) => {
   });
 };
 
-exports._internal = { stateToStates, applyCommands, normalizePhone, generateImei, encrypt, decrypt };
+exports._internal = { stateToStates, applyCommands, resolveSetpoints, lastSentOper, normalizePhone, generateImei, encrypt, decrypt };
