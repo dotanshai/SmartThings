@@ -1,0 +1,6 @@
+name: 'ZXT-120 SD'
+packageKey: 'zxt-120-sd'
+description: 'Remotec ZXT-120 Z-Wave AC IR extender - full modes, IR power, temp poll'
+vendorSupportInformation: 'https://github.com/dotanshai/SmartThings'
+permissions:
+  zwave: {}

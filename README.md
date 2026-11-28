@@ -16,6 +16,9 @@ Your own audio messages on Alexa – upload any recording, TTS or short music cl
 ### 🆕 New: [Z-Wave Window Treatment SD LAN](drivers/zwave-window-treatment-sd-lan)
 For Fibaro Roller Shutter 4 (FGR-224) blinds that keep showing "offline" or don't respond from the app. Adds an always-online "(App)" device with open / close / pause and a slider (works with routines, Alexa and SharpTools), automatic command retries, a live position display while the blind moves, and an estimated position when you stop it mid-way. Based on Mariano's Z-Wave Window Treatment Mc, so all its other blinds are still supported.
 
+### 🆕 New: [ZXT-120 SD](drivers/zxt-120-sd)
+For the Remotec ZXT-120 Z-Wave AC IR extender. Fixes "Mode shows only OFF" in the app and SharpTools, shows Cooling/Heating like a WiFi AC, and adds IR power and temperature refresh settings to save battery. Switch from Remotec's driver without re-pairing.
+
 ### 🆕 New: [WiFi Presence SD](drivers/wifi-presence-sd)
 Phone presence by home WiFi – no GPS, no app, any phone. Runs locally on the hub.
 ## Offline Devices Monitor
@@ -39,6 +42,7 @@ Install from the **Shai D. Shared Drivers** channel:
 | Zigbee Siren SD | [13 Zigbee models](drivers/zigbee-siren-sd#supported-devices) |
 | Z-Wave Window Treatment SD LAN | [22 Z-Wave models](drivers/zwave-window-treatment-sd-lan#supported-devices) |
 | WiFi Presence SD | [Any phone (LAN)](drivers/wifi-presence-sd#supported-devices) |
+| ZXT-120 SD (Remotec AC IR) | [1 Z-Wave model](drivers/zxt-120-sd#supported-devices) |
 | Switcher Breeze | [LAN](drivers/switcher-breeze#supported-devices) |
 | Switcher Touch LAN (community driver) | [LAN](drivers/switcher-touch-lan#supported-devices) |
 | Dolphin Boiler SD (LAN) (source only, not in channel) | [LAN](drivers/dolphin-boiler-sd-lan#supported-devices) |
@@ -113,6 +117,7 @@ The **Mesh** tab is built from neighbor tables reported by routers (plugs, switc
 | WiFi Presence SD |  | [source](drivers/wifi-presence-sd) |
 | Zigbee Leakage Sensor SD |  | [source](drivers/zigbee-leakage-sensor-sd) |
 | Z-Wave Window Treatment SD LAN |  | [source](drivers/zwave-window-treatment-sd-lan) |
+| ZXT-120 SD |  | [source](drivers/zxt-120-sd) |
 ### 🏠 Floor plan mode
 - In the **Mesh** tab click **Upload plan…** and choose a PNG/JPG of your apartment (screenshot a PDF first).
 - Drag each device to its room – it stays pinned; right-click a device to un-pin it.

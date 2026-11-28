@@ -1,0 +1,19 @@
+zwaveManufacturer:
+  - id: "remotec/zxt-120/0100"
+    deviceLabel: ZXT-120 AC
+    manufacturerId: 0x5254
+    productType: 0x0100
+    productId: 0x8377
+    deviceProfileName: zxt-120-sd
+  - id: "remotec/zxt-120/0101"
+    deviceLabel: ZXT-120 AC
+    manufacturerId: 0x5254
+    productType: 0x0101
+    productId: 0x8377
+    deviceProfileName: zxt-120-sd
+  - id: "remotec/zxt-120/0102"
+    deviceLabel: ZXT-120 AC
+    manufacturerId: 0x5254
+    productType: 0x0102
+    productId: 0x8377
+    deviceProfileName: zxt-120-sd

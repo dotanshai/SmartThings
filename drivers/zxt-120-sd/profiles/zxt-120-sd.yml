@@ -1,0 +1,51 @@
+name: zxt-120-sd
+components:
+  - id: main
+    capabilities:
+      - id: thermostatMode
+        version: 1
+      - id: thermostatCoolingSetpoint
+        version: 1
+      - id: thermostatHeatingSetpoint
+        version: 1
+      - id: thermostatOperatingState
+        version: 1
+      - id: thermostatFanMode
+        version: 1
+      - id: temperatureMeasurement
+        version: 1
+      - id: battery
+        version: 1
+      - id: refresh
+        version: 1
+    categories:
+      - name: AirConditioner
+preferences:
+  - name: "irPower"
+    title: "IR emitter power (param 28)"
+    description: "Normal saves battery. Use High if the AC misses commands."
+    required: false
+    preferenceType: enumeration
+    definition:
+      options:
+        normal: "Normal (saves battery)"
+        high: "High"
+      default: high
+  - name: "acCode"
+    title: "AC IR code number (param 27)"
+    description: "0 = keep the code already stored in the unit"
+    required: false
+    preferenceType: integer
+    definition:
+      minimum: 0
+      maximum: 9999
+      default: 0
+  - name: "pollMinutes"
+    title: "Temperature refresh (minutes)"
+    description: "0 = off. Each refresh uses a little battery."
+    required: false
+    preferenceType: integer
+    definition:
+      minimum: 0
+      maximum: 1440
+      default: 60
