@@ -50,17 +50,17 @@ Install from the **Shai D. Shared Drivers** channel:
 ## Schema Connectors (cloud, AWS Lambda)
 | Integration | Install | Link valid until | Source |
 |---|---|---|---|
-| ARAD Water Meter | [Invite link](https://invitations.smartthings.com/schemaApp/cfe42894-6b7c-4f0a-83d5-18e7e8e251ab) | 2026-11-29 | [code](schemas/arad-water-meter) |
-| Dolphin Boiler | [Invite link](https://invitations.smartthings.com/schemaApp/8a428650-aeef-4392-b347-7199926cfaaa) <br>Official version now available: SmartThings app, Add device, Partner devices, Dolphin Boiler ([partner page](https://partners.smartthings.com/partners/dolphin-boiler)) | 2026-11-29 | [code](schemas/dolphin-boiler) |
-| IEC Electric Meter | [Invite link](https://invitations.smartthings.com/schemaApp/b00287e7-21e9-41fe-b860-1db1f36d954d) | 2026-11-29 | [code](schemas/iec-electric-meter) |
-| LG ThinQ Laundry | [Invite link](https://invitations.smartthings.com/schemaApp/0e7e41bf-3421-4bd1-9173-c88b1f46fee1) | 2026-11-29 | [code](schemas/lg-thinq-laundry) |
-| LG ThinQ Fridge | [Invite link](https://invitations.smartthings.com/schemaApp/38df91e7-d06b-4df5-847d-ee1529201a40) | 2026-11-29 | [code](schemas/lg-thinq-fridge) |
-| Shabbat Switch | [Invite link](https://invitations.smartthings.com/schemaApp/b270b129-8d22-4e65-904e-6805c5669c7a) | 2026-11-29 | [code](schemas/shabbat-switch) |
-| Tadiran AC | [Invite link](https://invitations.smartthings.com/schemaApp/a628c756-db56-43fa-a941-5736965262be) | 2026-11-29 | [code](schemas/tadiran-ac) |
-| Tornado AC | [Invite link](https://invitations.smartthings.com/schemaApp/b35a7966-cbfa-4949-a96c-7747683f39e4) | 2026-11-29 | [code](schemas/tornado-ac) |
-| Electra AC | [Invite link](https://invitations.smartthings.com/schemaApp/a5857cc5-9cfb-4603-a7f2-bf75c4c50bee) | 2026-12-28 | [code](schemas/electra-ac) |
-| Oref Alert (Pikud HaOref) | [Invite link](https://invitations.smartthings.com/schemaApp/f1f3bde9-df3c-494c-9829-309572a4a9a4) | 2026-11-29 | [docs](schemas/oref-alert) |
-| PalGate | [Invite link](https://invitations.smartthings.com/schemaApp/47903f19-c9a8-41b8-b061-70ed8bc578e2) | 2026-12-13 | [code](schemas/palgate) |
+| ARAD Water Meter | [Invite link](https://invitations.smartthings.com/schemaApp/2603bf6b-b9bb-4b12-ba47-2ba10dd2cd1c) | 2026-12-28 | [code](schemas/arad-water-meter) |
+| Dolphin Boiler | [Invite link](https://invitations.smartthings.com/schemaApp/01bf1b64-0407-4404-b7d4-7868fea86e90) | 2026-12-28 | [code](schemas/dolphin-boiler) |
+| IEC Electric Meter | [Invite link](https://invitations.smartthings.com/schemaApp/bfa6ae90-3d2a-49ec-91b3-a73b450db3c9) | 2026-12-28 | [code](schemas/iec-electric-meter) |
+| LG ThinQ Laundry | [Invite link](https://invitations.smartthings.com/schemaApp/3668caff-6ae6-49af-9ddf-f7a539644681) | 2026-12-28 | [code](schemas/lg-thinq-laundry) |
+| LG ThinQ Fridge | [Invite link](https://invitations.smartthings.com/schemaApp/c1375c10-a249-408c-9f1f-79e06fb9e97f) | 2026-12-28 | [code](schemas/lg-thinq-fridge) |
+| Shabbat Switch | [Invite link](https://invitations.smartthings.com/schemaApp/ef7c080a-7215-457a-84fb-39455a7ae041) | 2026-12-28 | [code](schemas/shabbat-switch) |
+| Tadiran AC | [Invite link](https://invitations.smartthings.com/schemaApp/fc555213-b82c-4ec7-b9b1-07b5e5961172) | 2026-12-28 | [code](schemas/tadiran-ac) |
+| Tornado AC | [Invite link](https://invitations.smartthings.com/schemaApp/e5a4a84a-76f6-480c-bd6b-21e4377ced26) | 2026-12-28 | [code](schemas/tornado-ac) |
+| Electra AC | [Invite link](https://invitations.smartthings.com/schemaApp/e31442ac-699e-4312-af7f-aaa1e7e4f8c7) | 2026-12-28 | [code](schemas/electra-ac) |
+| Oref Alert (Pikud HaOref) | [Invite link](https://invitations.smartthings.com/schemaApp/d65b4e00-1f64-4265-83e9-6e6ad4c1fd0c) | 2026-12-28 | [docs](schemas/oref-alert) |
+| PalGate | [Invite link](https://invitations.smartthings.com/schemaApp/59ea7b2a-b98e-43fe-91b9-f3640dac5f92) | 2026-12-28 | [code](schemas/palgate) |
 
 Invite links are renewed about every 30 days. If a link has expired, ask in the Facebook group.
 
