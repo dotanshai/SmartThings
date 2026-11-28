@@ -62,14 +62,6 @@ Install from the **Shai D. Shared Drivers** channel:
 | Oref Alert (Pikud HaOref) | [Invite link](https://invitations.smartthings.com/schemaApp/d65b4e00-1f64-4265-83e9-6e6ad4c1fd0c) | 2026-12-28 | [docs](schemas/oref-alert) |
 | PalGate | [Invite link](https://invitations.smartthings.com/schemaApp/59ea7b2a-b98e-43fe-91b9-f3640dac5f92) | 2026-12-28 | [code](schemas/palgate) |
 
-**Why A/C status updates every 5 minutes (Tadiran, Tornado, Electra):** commands from SmartThings are sent immediately, but changes made in the manufacturer's app or with the remote show up in SmartThings within up to 5 minutes. The 5-minute interval is on purpose, to save money: these integrations are free for you, and their AWS hosting is paid by me. A longer interval means fewer cloud runs, so everything stays within the AWS free tier as more users join.
-
-**How the AWS free tier works (short):**
-- Some AWS services have an *Always Free* monthly allowance that never expires and resets every month.
-- AWS Lambda (the code that runs these integrations): 1 million requests and 400,000 GB-seconds of compute per month. GB-seconds = run time × memory, so short runs with little memory use very little.
-- Amazon DynamoDB (where account links and tokens are stored): 25 GB of storage plus a monthly read/write allowance.
-- Above these limits AWS charges per use. Polling every 1 minute instead of 5 means 5× more runs (about 43,000 instead of 8,600 per month for each integration), and all integrations and users share the same allowance.
-
 Invite links are renewed about every 30 days. If a link has expired, ask in the Facebook group.
 
 Secrets (client secrets, tokens, passwords, AWS account ID) are not included.
