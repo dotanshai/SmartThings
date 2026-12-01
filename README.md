@@ -118,6 +118,7 @@ The **Mesh** tab is built from neighbor tables reported by routers (plugs, switc
 | Zigbee Leakage Sensor SD |  | [source](drivers/zigbee-leakage-sensor-sd) |
 | Z-Wave Window Treatment SD LAN |  | [source](drivers/zwave-window-treatment-sd-lan) |
 | ZXT-120 SD |  | [source](drivers/zxt-120-sd) |
+| Z-Wave Switch SD | ✓ Z-Wave route | [source](drivers/zwave-switch-sd) – fork of the SmartThings stock Z-Wave Switch driver |
 ### 🏠 Floor plan mode
 - In the **Mesh** tab click **Upload plan…** and choose a PNG/JPG of your apartment (screenshot a PDF first).
 - Drag each device to its room – it stays pinned; right-click a device to un-pin it.
@@ -131,3 +132,18 @@ The **Mesh** tab is built from neighbor tables reported by routers (plugs, switc
 - **History** (in *Parent/child links only*): faded dotted lines show earlier parents / next hops – useful after adding a repeater. **Clear history** starts fresh.
 - A router that misses two neighbor polls is marked **offline** by the SD drivers within ~3 min, and its stale table is ignored by the map.
 <!-- ZIGBEE-MAP END -->
+
+<!-- ZWAVE-MAP START -->
+## 🕸️ Z-Wave Route Map
+
+Map of your SmartThings Z-Wave network, in the browser (PC or phone):
+- **Routes** – the last working route the hub stores for each device: hub → repeaters → device, drawn as rings by hop count
+- **Repeaters** – which devices relay for which, and how many routes depend on each one
+- **Failed messages** – sent / received / failed counters per device, colored by failure rate
+
+**Open:** https://dotanshai.github.io/SmartThings/zwave-map/
+
+**Token:** same as the Zigbee map (*Devices → List all devices + See all devices*). The token stays in your browser and is sent only to SmartThings.
+
+SmartThings does not expose Z-Wave neighbor tables, so this map shows routes, not neighbors. A device shows its route only if its driver publishes it (the *Z-Wave route* drivers in the table above). Repeaters that do not report still appear, labelled from your device list. Nodes the hub routes through that are not in your device list show as **? node XX**.
+<!-- ZWAVE-MAP END -->
