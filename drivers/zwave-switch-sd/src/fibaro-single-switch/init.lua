@@ -1,0 +1,73 @@
+-- Copyright 2025 SmartThings, Inc.
+-- Licensed under the Apache License, Version 2.0
+
+local capabilities = require "st.capabilities"
+local ButtonDefaults = require "st.zwave.defaults.button"
+local EnergyMeterDefaults = require "st.zwave.defaults.energyMeter"
+local PowerMeterDefaults = require "st.zwave.defaults.powerMeter"
+local SwitchDefaults = require "st.zwave.defaults.switch"
+--- @type st.zwave.CommandClass
+local cc = require "st.zwave.CommandClass"
+--- @type st.zwave.CommandClass.CentralScene
+local CentralScene = (require "st.zwave.CommandClass.CentralScene")({ version=1 })
+--- @type st.zwave.CommandClass.Meter
+local Meter = (require "st.zwave.CommandClass.Meter")({ version=3 })
+--- @type st.zwave.CommandClass.SwitchBinary
+local SwitchBinary = (require "st.zwave.CommandClass.SwitchBinary")({ version = 2 })
+--- @type st.zwave.CommandClass.Basic
+local Basic = (require "st.zwave.CommandClass.Basic")({ version=1 })
+
+local function central_scene_notification_handler(self, device, cmd)
+  if cmd.src_channel == nil or cmd.src_channel == 0 then
+    ButtonDefaults.zwave_handlers[cc.CENTRAL_SCENE][CentralScene.NOTIFICATION](self, device, cmd)
+  end
+end
+
+-- Device appears to not handle SwitchMultilevel commands despite reporting that the CC
+-- is supported. DTH uses basic so that is replicated here. For similar behavior see the
+-- Aeotec Smart Switch driver
+local function switch_handler_factory(value)
+  return function(driver, device, cmd)
+    device:send(Basic:Set({value=value}))
+  end
+end
+
+local function meter_report_handler(self, device, cmd)
+  if cmd.src_channel == nil or cmd.src_channel == 0 then
+    if cmd.args.scale == Meter.scale.electric_meter.KILOWATT_HOURS then
+      EnergyMeterDefaults.zwave_handlers[cc.METER][Meter.REPORT](self, device, cmd)
+    elseif cmd.args.scale == Meter.scale.electric_meter.WATTS then
+      PowerMeterDefaults.zwave_handlers[cc.METER][Meter.REPORT](self, device, cmd)
+    end
+  end
+end
+
+local function switch_binary_report_handler(self, device, cmd)
+  if cmd.src_channel == nil or cmd.src_channel == 0 then
+    SwitchDefaults.zwave_handlers[cc.SWITCH_BINARY][SwitchBinary.REPORT](self, device, cmd)
+  end
+end
+
+local fibaro_single_switch = {
+  NAME = "fibaro single switch",
+  zwave_handlers = {
+    [cc.CENTRAL_SCENE] = {
+      [CentralScene.NOTIFICATION] = central_scene_notification_handler
+    },
+    [cc.METER] = {
+      [Meter.REPORT] = meter_report_handler
+    },
+    [cc.SWITCH_BINARY] = {
+      [SwitchBinary.REPORT] = switch_binary_report_handler
+    }
+  },
+  capability_handlers = {
+    [capabilities.switch.ID] = {
+      [capabilities.switch.commands.on.NAME] = switch_handler_factory(0xFF),
+      [capabilities.switch.commands.off.NAME] = switch_handler_factory(0x00),
+    }
+  },
+  can_handle = require("fibaro-single-switch.can_handle")
+}
+
+return fibaro_single_switch

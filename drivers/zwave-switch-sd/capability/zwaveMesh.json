@@ -1,0 +1,5 @@
+{ "name": "Zwave Mesh",
+  "attributes": { "mesh": { "schema": { "type": "object",
+      "properties": { "value": { "type": "string", "maxLength": 1024 } },
+      "additionalProperties": false, "required": ["value"] }, "enumCommands": [] } },
+  "commands": {} }

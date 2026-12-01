@@ -1,0 +1,6 @@
+name: 'Z-Wave Switch SD'
+packageKey: 'zwave-switch-sd'
+permissions:
+  zwave: {}
+description: "SmartThings driver for Z-Wave switch devices"
+vendorSupportInformation: "https://support.smartthings.com"

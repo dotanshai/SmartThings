@@ -1,0 +1,12 @@
+name: child-temperature
+components:
+  - id: main
+    capabilities:
+      - id: perfectworld33337.zwaveMesh
+        version: 1
+      - id: temperatureMeasurement
+        version: 1
+      - id: refresh
+        version: 1
+    categories:
+      - name: Thermostat

@@ -1,0 +1,22 @@
+name: metering-switch-temperature
+components:
+- id: main
+  capabilities:
+  - id: perfectworld33337.zwaveMesh
+    version: 1
+  - id: switch
+    version: 1
+  - id: powerMeter
+    version: 1
+  - id: energyMeter
+    version: 1
+  - id: refresh
+    version: 1
+  categories:
+  - name: Switch
+- id: extraTemperatureSensor
+  capabilities: 
+  - id: temperatureMeasurement
+    version: 1
+  categories:
+    - name: GenericSensor

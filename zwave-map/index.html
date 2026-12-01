@@ -1,0 +1,182 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Z-Wave Route Map</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+:root{--bg:#111;--card:#1b1b1b;--fg:#eee;--mut:#999;--line:#333;--acc:#3498db}
+*{box-sizing:border-box}
+body{font-family:Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--fg);margin:0 auto;padding:16px;max-width:1280px}
+h2{margin:0 0 12px}h2 small{color:var(--mut);font-weight:normal;font-size:14px}
+.card{background:var(--card);border-radius:8px;padding:16px;margin-bottom:12px}
+a{color:var(--acc)}
+input[type=password]{width:100%;max-width:420px;padding:8px;border-radius:6px;border:1px solid var(--line);background:#000;color:var(--fg);font-family:monospace}
+button,select{background:var(--acc);color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer;margin:4px 6px 4px 0;font-size:13px}
+select{background:#2a2a2a}
+#err,#err2{color:#e74c3c;margin-top:8px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px}#meta{margin-right:8px}
+.lg span{display:inline-block;margin-right:14px;font-size:13px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.sq{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+svg#mesh{background:var(--card);border-radius:8px;width:100%;height:auto;display:block;touch-action:none}
+#mesh text{paint-order:stroke;stroke:#000a;stroke-width:3px}
+.tw{overflow-x:auto}table{border-collapse:collapse;margin-top:16px;width:100%}
+td,th{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;font-size:13px}
+#tb td:nth-child(3),#tb td:nth-child(5){white-space:normal;min-width:160px}
+.ctl{font-size:13px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:8px 0}
+#mroute,#minfo{font-size:13px;margin-top:10px}
+footer{color:var(--mut);font-size:12px;margin-top:20px}
+</style></head><body>
+<h2>Z-Wave Route Map <small>for SmartThings · routes the hub uses</small></h2>
+<div id="login" class="card">
+<p>Paste a SmartThings Personal Access Token. Create one at <a href="https://account.smartthings.com/tokens" target="_blank">account.smartthings.com/tokens</a> with <b>Devices → List all devices + See all devices</b>. New tokens expire after 24h.</p>
+<p style="color:var(--mut);font-size:13px">The token is used only in your browser and is sent only to api.smartthings.com. SmartThings does not expose Z-Wave neighbor tables, so this map shows the <b>last working route</b> the hub stores for each device (hub → repeaters → device). A device shows its route only if its Edge driver publishes it (the <b>SD</b> Z-Wave drivers in my channel).</p>
+<input id="tok" type="password" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"><br>
+<label style="font-size:13px"><input type="checkbox" id="rem"> Remember on this device</label><br>
+<button id="go">Connect</button><div id="err"></div>
+</div>
+<div id="app" hidden>
+<div class="bar"><span id="meta">Loading…</span>
+<select id="loc"></select><select id="hub" hidden></select>
+<select id="iv"><option value="60">Every 1 min</option><option value="120">Every 2 min</option><option value="300">Every 5 min</option></select>
+<button id="rf">Refresh now</button><button id="out" style="background:#555">Sign out</button></div>
+<div id="err2"></div>
+<div class="ctl">
+<label title="SmartThings stores the repeater list without saying which end it starts from. Auto picks the order that best matches the other devices' routes.">Route order <select id="ord"><option value="auto">Auto</option><option value="dev">Device first</option><option value="hub">Hub first</option></select></label> <span id="ordst" style="color:#aaa"></span>
+<label>Color nodes by <select id="mcolor"><option value="type">Type</option><option value="fail">Failed messages</option><option value="hops">Hops</option></select></label>
+<label><input type="checkbox" id="showall" checked> Show devices without route</label>
+<button id="relayout">Re-layout</button>
+</div>
+<p class="lg"><span><i class="dot" style="background:#3498db"></i>Hub</span><span><i class="sq" style="background:#9b59b6"></i>Repeater (in someone's route)</span><span><i class="dot" style="background:#1abc9c"></i>Device</span><span><i class="dot" style="background:#555"></i>Unknown node / no route reported</span><span>white outline = reports its route · red outline = offline · rings = hop count · line width = number of routes using the link</span><br>
+<span id="mleg"></span><span>Click a node for its route · drag · scroll/pinch to zoom</span></p>
+<svg id="mesh" viewBox="0 0 1000 800"></svg>
+<div id="mroute"></div><div id="minfo"></div>
+<div class="tw"><table><thead><tr><th>Device</th><th>Node</th><th>Route to hub</th><th>Hops</th><th>Repeats for</th><th>Sent</th><th>Received</th><th>Failed</th><th>Health</th><th>Route updated</th></tr></thead><tbody id="tb"></tbody></table></div>
+</div>
+<footer>By Shai D. · <a href="../zigbee-map/">Zigbee map</a> · <a href="https://github.com/dotanshai/SmartThings" target="_blank">GitHub</a> · <a href="https://buymeacoffee.com/dotan_shai" target="_blank">Buy me a coffee</a></footer>
+<script>
+const $=id=>document.getElementById(id),API='https://api.smartthings.com/v1',CAP='perfectworld33337.zwaveMesh';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+let tok=null,rows=[],timer=null,nextAt=0,last=null,busy=false,locs=null,HUBN={},sel=null,sim=null,mpos={},MG=null,sig='';
+async function api(u){let r;try{r=await fetch(u.startsWith('http')?u:API+u,{headers:{Authorization:'Bearer '+tok}})}catch(e){throw{net:true}}if(!r.ok)throw{code:r.status};return r.json();}
+async function list(u){let out=[];while(u){const p=await api(u);out=out.concat(p.items||[]);u=p._links&&p._links.next&&p._links.next.href;}return out;}
+async function pool(items,n,fn){const out=[];let i=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length){const k=i++;out[k]=await fn(items[k]);}}));return out;}
+const nid=v=>{if(v==null)return null;let s=String(v).trim().toUpperCase();if(/^\d+$/.test(s)&&typeof v==='number')s=v.toString(16).toUpperCase();return s.length==1?'0'+s:s};
+const age=t=>{if(!t)return'';const h=(Date.now()-new Date(t))/36e5;return h<1?Math.round(h*60)+'m ago':h<48?Math.round(h)+'h ago':Math.round(h/24)+'d ago';};
+function fail(e){if(e&&e.code==401){signOut('Token rejected: expired (tokens last 24h) or wrong. Create a new one.');return true}if(e&&e.code==403){signOut('Token is missing scopes: tick Devices → List all devices + See all devices.');return true}
+ $('err2').textContent=e&&e.net?'Request blocked by the browser or no network.':'API error '+(e&&e.code||e);return false;}
+function meshOf(st){for(const c of Object.values(st&&st.components||{})){const cap=c&&c[CAP];if(cap&&cap.mesh&&cap.mesh.value){try{const m=JSON.parse(cap.mesh.value);m.at=cap.mesh.timestamp;if(!Array.isArray(m.route))m.route=[];return m}catch(e){}}}return null}
+async function refresh(){if(busy)return;busy=true;clearTimeout(timer);$('err2').textContent='';$('meta').textContent='Refreshing…';
+ try{
+  if(!locs){try{locs=await list('/locations')}catch(e){if(e.code==401)throw e;locs=[]}const s=$('loc');s.innerHTML='<option value="">All locations</option>'+locs.map(l=>`<option value="${esc(l.locationId)}">${esc(l.name)}</option>`).join('');s.value=ls.get('zwloc')||'';s.hidden=locs.length<2;}
+  const ALL=await list('/devices');HUBN={};ALL.filter(d=>d.type=='HUB').forEach(h=>HUBN[h.deviceId]=h.label||h.name||'Hub');
+  {const s=$('hub'),ids=Object.keys(HUBN),cur=s.value||ls.get('zwhub')||ids[0]||'';s.innerHTML='<option value="">All hubs</option>'+ids.map(i=>`<option value="${esc(i)}">${esc(HUBN[i])}</option>`).join('');s.value=ids.includes(cur)||cur===''?cur:(ids[0]||'');s.hidden=ids.length<2;}
+  const D=ALL.filter(d=>d.type=='ZWAVE'&&d.zwave);
+  rows=await pool(D,6,async d=>{let st=null,hl=null;
+   try{st=await api('/devices/'+d.deviceId+'/status')}catch(e){if(e.code==401||e.code==403)throw e}
+   try{hl=(await api('/devices/'+d.deviceId+'/health')).state}catch(e){}
+   return{id:d.deviceId,loc:d.locationId,hub:d.zwave.hubId,nwk:nid(d.zwave.networkId),label:d.label||d.name||d.deviceId,health:hl,mesh:st?meshOf(st):null};});
+  last=new Date();draw(false);
+ }catch(e){if(fail(e)){busy=false;return}}
+ busy=false;nextAt=Date.now()+(+$('iv').value)*1000;timer=setTimeout(refresh,(+$('iv').value)*1000);}
+const vis=d=>{const lf=$('loc').value,hf=$('hub').value;return(!lf||d.loc==lf)&&(!hf||d.hub==hf)};
+/* ---------- graph ---------- */
+function hopsOf(m){const r=[];(m.route||[]).map(nid).forEach(x=>{if(x&&x!==r[r.length-1])r.push(x)});return r}
+function pathOf(d,order){const r=hopsOf(d.mesh).filter(x=>x!==d.nwk);return[d.nwk,...(order=='hub'?r.slice().reverse():r)]}
+function pickOrder(R,hub){const direct=new Set(R.filter(d=>d.mesh&&!hopsOf(d.mesh).length).map(d=>d.nwk)),hops={};R.forEach(d=>{if(d.mesh)hops[d.nwk]=hopsOf(d.mesh).length});
+ const score=o=>{let s=0;R.forEach(d=>{if(!d.mesh)return;const p=pathOf(d,o);if(p.length<3)return;const a=p[p.length-1],b=p[p.length-2];
+  if(direct.has(a))s++;else if(hops[a]!=null)s--;if(hops[b]!=null&&hops[a]!=null&&hops[b]<hops[a])s--;});return s};
+ const sd=score('dev'),sh=score('hub');return{o:sh>sd?'hub':'dev',sd,sh}}
+function build(){const R=rows.filter(vis);const byN={},Nm=new Map(),Lm=new Map();
+ R.forEach(d=>{if(!d.nwk)return;if(!byN[d.nwk]||d.mesh)byN[d.nwk]=d});
+ const hubId=(R.find(d=>d.mesh&&d.mesh.hub)||{mesh:{hub:'01'}}).mesh.hub;const H=nid(hubId)||'01';
+ let order=$('ord').value,auto=null;if(order=='auto'){auto=pickOrder(R,H);order=auto.o}
+ $('ordst').textContent=auto?`(using ${order=='dev'?'device first':'hub first'})`:'';
+ const node=id=>{let n=Nm.get(id);if(!n){const d=byN[id];n={id,kind:id==H?'hub':'dev',dev:id==H?null:(d||null),label:id==H?(HUBN[$('hub').value]||'HUB'):d?d.label:'? node '+id,relayFor:[],depth:null};Nm.set(id,n)}return n};
+ node(H);
+ Object.values(byN).forEach(d=>{if(d.mesh||$('showall').checked)node(d.nwk)});
+ const paths={};
+ Object.values(byN).forEach(d=>{if(!d.mesh)return;const p=[...pathOf(d,order),H];paths[d.nwk]=p;
+  p.forEach((x,i)=>{const n=node(x);if(i>0&&i<p.length-1&&!n.relayFor.includes(d.nwk))n.relayFor.push(d.nwk)});
+  for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1],k=a<b?a+'|'+b:b+'|'+a;let l=Lm.get(k);if(!l){l={a,b,source:a,target:b,uses:[]};Lm.set(k,l)}l.uses.push(d.nwk)}});
+ /* ring = own reported hop count; repeaters without a report = closest position seen in other routes */
+ Nm.get(H).depth=0;
+ Object.values(paths).forEach(p=>p.forEach((x,i)=>{const n=Nm.get(x),dd=p.length-1-i;if(n.kind=='hub')return;if(paths[x])n.depth=paths[x].length-1;else if(n.depth==null||dd<n.depth)n.depth=dd}));
+ return{H,order,nodes:[...Nm.values()],links:[...Lm.values()],map:Nm,paths}}
+/* ---------- drawing ---------- */
+const failRate=m=>m&&m.tx?((m.fail||0)/m.tx):null;
+const fC=r=>r==null?'#777':r<.01?'#2ecc71':r<.05?'#f1c40f':r<.15?'#e67e22':'#e74c3c';
+const hC=h=>h==null?'#777':['#2ecc71','#2ecc71','#f1c40f','#e67e22','#e74c3c'][Math.min(4,h)];
+function nfill(n){const m=$('mcolor').value,dv=n.dev;if(n.kind=='hub')return'#3498db';
+ if(m=='fail')return dv&&dv.mesh?fC(failRate(dv.mesh)):'#555';if(m=='hops')return dv&&dv.mesh?hC(n.depth):'#555';
+ if(!dv||!dv.mesh)return n.relayFor.length&&dv?'#9b59b6':'#555';return n.relayFor.length?'#9b59b6':'#1abc9c'}
+function draw(force){
+ {const m=$('mcolor').value;$('mleg').innerHTML=m=='fail'?'Failed / sent: <b style="color:#2ecc71">&lt;1%</b> · <b style="color:#f1c40f">1-5%</b> · <b style="color:#e67e22">5-15%</b> · <b style="color:#e74c3c">&gt;15%</b> &nbsp;|&nbsp; ':m=='hops'?'Hops: <b style="color:#2ecc71">direct/1</b> · <b style="color:#f1c40f">2</b> · <b style="color:#e67e22">3</b> · <b style="color:#e74c3c">4</b> &nbsp;|&nbsp; ':''}
+ if(typeof d3==='undefined'){$('minfo').textContent='Graph library failed to load (cdnjs blocked?).';return}
+ const s2=rows.map(d=>d.id+(d.mesh?d.mesh.route.join('>'):'')+(d.health||'')).join()+'|'+$('loc').value+'|'+$('hub').value+'|'+$('ord').value+'|'+$('showall').checked;
+ if(!force&&s2===sig&&MG){restyle();table();hl();return}sig=s2;
+ const M=build();MG=M;const svg=d3.select('#mesh');svg.selectAll('*').remove();if(sim)sim.stop();
+ if(!M.links.length){$('minfo').innerHTML='No Z-Wave device reports its route yet. Routes come from Edge drivers that publish <b>'+CAP+'</b> (Shai D. SD Z-Wave drivers).';}
+ const W=1000,Hh=800,cx=W/2,cy=Hh/2,maxD=Math.max(1,...M.nodes.map(n=>n.depth||0)),extra=M.nodes.some(n=>n.depth==null)?1:0,RING=Math.min(140,370/(maxD+extra+.2));
+ const g=svg.append('g');svg.call(d3.zoom().scaleExtent([.3,5]).on('zoom',e=>g.attr('transform',e.transform)));
+ svg.on('click',e=>{if(e.target===svg.node()){sel=null;hl()}});
+ const rg=g.append('g');for(let i=1;i<=maxD;i++){rg.append('circle').attr('cx',cx).attr('cy',cy).attr('r',i*RING).attr('fill','none').attr('stroke','#333').attr('stroke-dasharray','4 4');rg.append('text').attr('x',cx+4).attr('y',cy-i*RING-4).attr('fill','#666').attr('font-size',11).text(i==1?'direct':(i-1)+' repeater'+(i>2?'s':''))}
+ if(extra)rg.append('text').attr('x',cx+4).attr('y',cy-(maxD+1)*RING+14).attr('fill','#555').attr('font-size',11).text('no route reported');
+ M.nodes.forEach(n=>{const p=mpos[n.id];if(p){n.x=p.x;n.y=p.y}else{const a=Math.random()*2*Math.PI,r=(n.depth??maxD+1)*RING;n.x=cx+r*Math.cos(a);n.y=cy+r*Math.sin(a)}if(n.kind=='hub'){n.fx=cx;n.fy=cy}});
+ const lk=g.append('g').selectAll('line').data(M.links).join('line').attr('stroke','#888').attr('stroke-width',l=>1+Math.min(6,l.uses.length)*1.2).attr('opacity',.75);
+ const nm=id=>{const n=M.map.get(id);return n?n.label:id};
+ lk.append('title').text(l=>`${nm(l.a)} ↔ ${nm(l.b)}\nused by ${l.uses.length} route(s): ${l.uses.map(nm).join(', ')}`);
+ const nd=g.append('g').selectAll('g').data(M.nodes).join('g').style('cursor','pointer')
+  .call(d3.drag().on('start',(e,d)=>{if(!e.active)sim.alphaTarget(.3).restart();d.fx=d.x;d.fy=d.y}).on('drag',(e,d)=>{d.fx=e.x;d.fy=e.y}).on('end',(e,d)=>{if(!e.active)sim.alphaTarget(0);if(d.kind!='hub'){d.fx=null;d.fy=null}}));
+ nd.each(function(d){const s=d3.select(this);let sh;
+  if(d.kind=='hub')sh=s.append('circle').attr('r',18);else if(d.relayFor.length)sh=s.append('rect').attr('x',-9).attr('y',-9).attr('width',18).attr('height',18).attr('rx',3);else sh=s.append('circle').attr('r',8);
+  sh.attr('class','sh');
+  s.append('text').attr('x',d.kind=='hub'?0:13).attr('y',4).attr('text-anchor',d.kind=='hub'?'middle':'start').attr('fill',d.kind=='hub'?'#fff':'#ddd').attr('font-size',d.kind=='hub'?12:11).attr('font-weight',d.kind=='hub'?'bold':null).style('direction','ltr').text(d.kind=='hub'?'HUB':d.label+' ['+d.id+']');
+  s.append('title').text(tip(d))});
+ nd.on('click',(e,d)=>{e.stopPropagation();sel=sel===d.id?null:d.id;hl()});
+ sim=d3.forceSimulation(M.nodes)
+  .force('link',d3.forceLink(M.links).id(d=>d.id).distance(RING*.9).strength(.25))
+  .force('charge',d3.forceManyBody().strength(-260)).force('collide',d3.forceCollide(28))
+  .force('r',d3.forceRadial(n=>n.kind=='hub'?0:(n.depth??maxD+1)*RING,cx,cy).strength(.9));
+ sim.on('tick',()=>{lk.attr('x1',l=>l.source.x).attr('y1',l=>l.source.y).attr('x2',l=>l.target.x).attr('y2',l=>l.target.y);nd.attr('transform',d=>`translate(${d.x},${d.y})`);M.nodes.forEach(n=>{mpos[n.id]={x:n.x,y:n.y}})});
+ MG.lk=lk;MG.nd=nd;restyle();table();
+ sel=sel&&M.map.has(sel)?sel:null;hl();}
+function tip(d){const dv=d.dev,m=dv&&dv.mesh;if(d.kind=='hub')return'Hub (Z-Wave node '+d.id+')';
+ return `${d.label} · node ${d.id}${dv?(dv.health=='OFFLINE'?'\n🔴 OFFLINE':'\n🟢 online'):'\nNot in your device list (another hub, a removed device or a ghost)'}`+
+  (m?`\nhops ${hopsOf(m).length} · sent ${m.tx??'-'} · received ${m.rx??'-'} · failed ${m.fail??'-'}`:dv?'\nno route reported (driver without route reporting)':'')+(d.relayFor.length?`\nrepeats for ${d.relayFor.length} device(s)`:'')}
+function restyle(){if(!MG||!MG.nd)return;MG.nd.select('.sh').attr('fill',nfill).attr('stroke',d=>d.dev&&d.dev.health=='OFFLINE'?'#ff3b3b':d.dev&&d.dev.mesh?'#fff':'#000').attr('stroke-width',d=>d.dev&&d.dev.health=='OFFLINE'?3:d.dev&&d.dev.mesh?2.5:1)}
+function hl(){const M=MG;if(!M||!M.nd)return;const nm=id=>{const n=M.map.get(id);return n?n.label:id};
+ const P=new Set(),PN=new Set();let txt='';
+ if(sel){const n=M.map.get(sel),p=M.paths[sel];PN.add(sel);
+  if(p){p.forEach(x=>PN.add(x));for(let i=0;i<p.length-1;i++){const k=p[i]<p[i+1]?p[i]+'|'+p[i+1]:p[i+1]+'|'+p[i];M.links.forEach(l=>{if((l.a<l.b?l.a+'|'+l.b:l.b+'|'+l.a)==k)P.add(l)})}
+   const m=n.dev.mesh,fr=failRate(m);
+   txt=`<b>Route to hub:</b> `+p.map(x=>`<span dir="auto">${esc(x==M.H?'HUB':nm(x))}</span>`).join(' <b>→</b> ')+` · ${p.length-2} repeater(s) · failed ${m.fail??0}/${m.tx??0}`+(fr!=null?` (<b style="color:${fC(fr)}">${(fr*100).toFixed(1)}%</b>)`:'')+(m.at?` · updated ${age(m.at)}`:'');}
+  else if(n&&n.kind=='hub')txt='<b>Hub</b> · node '+n.id;
+  else txt=`<b dir="auto">${esc(n?n.label:sel)}</b> · no route reported`+(n&&n.dev?' – its driver does not publish routes yet':' – not in your device list');
+  if(n&&n.relayFor.length){n.relayFor.forEach(x=>PN.add(x));txt+=`<br><b>Repeats for ${n.relayFor.length}:</b> `+n.relayFor.map(x=>`<span dir="auto">${esc(nm(x))}</span>`).join(', ')}}
+ M.lk.attr('opacity',l=>!sel?.75:P.has(l)?1:.12).attr('stroke',l=>P.has(l)?'#fff':'#888');
+ M.nd.attr('opacity',d=>!sel||PN.has(d.id)?1:.3);$('mroute').innerHTML=txt;
+ document.querySelectorAll('#tb tr').forEach(tr=>tr.style.background=tr.dataset.n==sel?'#2a3b4d':'');
+ const reps=rows.filter(vis).filter(d=>d.mesh).length;$('minfo').innerHTML=M.links.length?`${reps} device(s) report a route · ${M.nodes.length} nodes · ${M.nodes.filter(n=>!n.dev&&n.kind!='hub').length} unknown node(s)`:$('minfo').innerHTML}
+function table(){const R=rows.filter(vis),M=MG,nm=id=>{const n=M&&M.map.get(id);return n?n.label:id},ord=M?M.order:'dev';
+ const out=R.map(d=>{const m=d.mesh,p=m?pathOf(d,ord):null,fr=failRate(m),rf=M&&M.map.get(d.nwk)?M.map.get(d.nwk).relayFor:[];
+  return{d,html:`<tr data-n="${esc(d.nwk)}" style="cursor:pointer"><td dir="auto">${esc(d.label)}</td><td>${esc(d.nwk)}</td><td dir="auto">${m?(p.length>1?p.slice(1).map(x=>esc(nm(x))).join(' → ')+' → HUB':'direct'):'<span style="color:#777">not reported</span>'}</td><td>${m?p.length-1:'-'}</td><td dir="auto">${rf.length?rf.length+': '+rf.map(x=>esc(nm(x))).join(', '):''}</td><td>${m?m.tx??'-':'-'}</td><td>${m?m.rx??'-':'-'}</td><td style="color:${fC(fr)}">${m?(m.fail??0)+(fr!=null?' ('+(fr*100).toFixed(1)+'%)':''):'-'}</td><td style="color:${d.health=='OFFLINE'?'#e74c3c':''}">${esc(d.health)}</td><td>${m?age(m.at):''}</td></tr>`,k:m?p.length:-1}});
+ out.sort((a,b)=>b.k-a.k||a.d.label.localeCompare(b.d.label));$('tb').innerHTML=out.map(x=>x.html).join('');
+ $('tb').querySelectorAll('tr').forEach(tr=>tr.onclick=()=>{sel=tr.dataset.n;hl();$('mesh').scrollIntoView({behavior:'smooth'})})}
+/* ---------- ui ---------- */
+setInterval(()=>{if(!last||busy)return;const R=rows.filter(vis),n=Math.max(0,Math.round((nextAt-Date.now())/1000));
+ $('meta').textContent=`${R.length} Z-Wave devices · ${R.filter(d=>d.mesh).length} with route · updated ${last.toLocaleTimeString()} · next in ${n}s`;},1000);
+function signOut(msg){clearTimeout(timer);ls.del('zwtok');tok=null;locs=null;rows=[];$('app').hidden=true;$('login').hidden=false;$('err').textContent=msg||'';}
+function connect(t,remember){t=(t||'').trim();if(!/^[0-9a-f-]{36}$/i.test(t)){$('err').textContent='That does not look like a token (xxxxxxxx-xxxx-…).';return}
+ tok=t;if(remember)ls.set('zwtok',t);$('err').textContent='';$('login').hidden=true;$('app').hidden=false;refresh();}
+$('go').onclick=()=>connect($('tok').value,$('rem').checked);
+$('tok').onkeydown=e=>{if(e.key=='Enter')$('go').click()};
+$('rf').onclick=()=>refresh();$('out').onclick=()=>signOut();
+$('hub').onchange=()=>{ls.set('zwhub',$('hub').value);mpos={};draw(true)};
+$('loc').onchange=()=>{ls.set('zwloc',$('loc').value);mpos={};draw(true)};
+$('ord').value=ls.get('zword')||'auto';$('ord').onchange=()=>{ls.set('zword',$('ord').value);mpos={};draw(true)};
+$('mcolor').value=ls.get('zwmcolor')||'type';$('mcolor').onchange=()=>{ls.set('zwmcolor',$('mcolor').value);draw(false)};
+$('showall').checked=ls.get('zwall')!='0';$('showall').onchange=()=>{ls.set('zwall',$('showall').checked?'1':'0');draw(true)};
+$('relayout').onclick=()=>{mpos={};draw(true)};
+$('iv').value=ls.get('zwiv')||'120';$('iv').onchange=()=>{ls.set('zwiv',$('iv').value);if(!busy){clearTimeout(timer);nextAt=Date.now()+(+$('iv').value)*1000;timer=setTimeout(refresh,(+$('iv').value)*1000);}};
+const saved=ls.get('zwtok');if(saved)connect(saved,true);
+</script></body></html>
