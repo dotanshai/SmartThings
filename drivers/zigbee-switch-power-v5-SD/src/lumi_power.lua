@@ -128,6 +128,15 @@ function M.add_handlers(template)
   template.zigbee_handlers.attr[0x0000][0xFF01] = ff01
   template.zigbee_handlers.attr[0x000C] = template.zigbee_handlers.attr[0x000C] or {}
   template.zigbee_handlers.attr[0x000C][0x0055] = analog
+  -- LUMI plugs answer ActivePower / InstantaneousDemand with 0: ignore those for LUMI, keep the normal handler for everyone else
+  local okpm, pm = pcall(require, "st.zigbee.defaults.powerMeter_defaults")
+  local function skip_lumi(fn) return function(driver, device, ...) if device:get_manufacturer() == "LUMI" then return end return fn(driver, device, ...) end end
+  local A = template.zigbee_handlers.attr
+  A[0x0B04] = A[0x0B04] or {}; A[0x0702] = A[0x0702] or {}
+  local ap = A[0x0B04][0x050B] or (okpm and pm.active_power_meter_handler)
+  local id = A[0x0702][0x0400] or (okpm and pm.instantaneous_demand_handler)
+  if ap then A[0x0B04][0x050B] = skip_lumi(ap) end
+  if id then A[0x0702][0x0400] = skip_lumi(id) end
 end
 
 return M

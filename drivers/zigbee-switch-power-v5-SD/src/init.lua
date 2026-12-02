@@ -689,7 +689,7 @@ local zigbee_switch_driver_template = {
   health_check = false
 }
 -- run driver
-defaults.register_for_default_handlers(zigbee_switch_driver_template, zigbee_switch_driver_template.supported_capabilities, {native_capability_cmds_enabled = true, native_capability_attrs_enabled = true})
+defaults.register_for_default_handlers(zigbee_switch_driver_template, zigbee_switch_driver_template.supported_capabilities, {native_capability_cmds_enabled = true, native_capability_attrs_enabled = false})
 require("lumi_power").add_handlers(zigbee_switch_driver_template)
 neighbors.add_handlers(zigbee_switch_driver_template)
 local zigbee_switch_power = ZigbeeDriver("Zigbee_Switch_power", zigbee_switch_driver_template)
