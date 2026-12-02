@@ -127,18 +127,20 @@ function draw(force){
  if(extra)rg.append('text').attr('x',cx+4).attr('y',cy-(maxD+1)*RING+14).attr('fill','#555').attr('font-size',11).text('no route reported');
  M.nodes.forEach(n=>{const p=mpos[n.id];if(p){n.x=p.x;n.y=p.y}else{const a=Math.random()*2*Math.PI,r=(n.depth??maxD+1)*RING;n.x=cx+r*Math.cos(a);n.y=cy+r*Math.sin(a)}if(n.kind=='hub'){n.fx=cx;n.fy=cy}});
  M.nodes.forEach(n=>n.ofl=null);if(fpOn()){let oi=0;M.nodes.forEach(n=>{const p=fppos[n.id];if(n.kind=='hub'&&!p){n.fx=null;n.fy=null}if(!p)return;const f=p.f||0;if(f==fpCur){n.x=n.fx=p.x;n.y=n.fy=p.y}else{n.ofl=f;n.x=n.fx=14;n.y=n.fy=30+(oi++)*28}})}
+ if(fpOn()){const linked=new Set();M.links.forEach(l=>{linked.add(l.a);linked.add(l.b)});let pi=M.nodes.filter(n=>n.ofl!=null).length;M.nodes.forEach(n=>{if(n.kind=='hub'||fppos[n.id]||linked.has(n.id))return;n.park=true;n.x=n.fx=24;n.y=n.fy=40+(pi++)*30})}
  const lk=g.append('g').selectAll('line').data(M.links).join('line').attr('stroke','#888').attr('stroke-width',l=>1+Math.min(6,l.uses.length)*1.2).attr('opacity',.75);
  const nm=id=>{const n=M.map.get(id);return n?n.label:id};
  lk.append('title').text(l=>`${nm(l.a)} ↔ ${nm(l.b)}\nused by ${l.uses.length} route(s): ${l.uses.map(nm).join(', ')}`);
  const nd=g.append('g').selectAll('g').data(M.nodes).join('g').style('cursor','pointer')
-  .call(d3.drag().on('start',(e,d)=>{if(!e.active)sim.alphaTarget(.3).restart();d.fx=d.x;d.fy=d.y}).on('drag',(e,d)=>{d.fx=e.x;d.fy=e.y}).on('end',(e,d)=>{if(!e.active)sim.alphaTarget(0);if(fpOn()){fppos[d.id]={x:Math.round(d.fx),y:Math.round(d.fy),f:fpCur};d.ofl=null;fpSave()}else if(d.kind!='hub'){d.fx=null;d.fy=null}}));
+  .call(d3.drag().on('start',(e,d)=>{if(!e.active)sim.alphaTarget(.3).restart();d.fx=d.x;d.fy=d.y}).on('drag',(e,d)=>{d.fx=e.x;d.fy=e.y}).on('end',(e,d)=>{if(!e.active)sim.alphaTarget(0);if(fpOn()){fppos[d.id]={x:Math.round(d.fx),y:Math.round(d.fy),f:fpCur};d.ofl=null;d.park=false;fpSave()}else if(d.kind!='hub'){d.fx=null;d.fy=null}}));
  nd.each(function(d){const s=d3.select(this);let sh;
   if(d.kind=='hub')sh=s.append('circle').attr('r',18);else if(d.relayFor.length)sh=s.append('rect').attr('x',-9).attr('y',-9).attr('width',18).attr('height',18).attr('rx',3);else sh=s.append('circle').attr('r',8);
   sh.attr('class','sh');
   s.append('text').attr('x',d.kind=='hub'?0:13).attr('y',4).attr('text-anchor',d.kind=='hub'?'middle':'start').attr('fill',d.kind=='hub'?'#fff':'#ddd').attr('font-size',d.kind=='hub'?12:11).attr('font-weight',d.kind=='hub'?'bold':null).style('direction','ltr').text(d.kind=='hub'?'HUB':d.label+' ['+d.id+']');
   s.append('title').text(tip(d))});
  nd.on('click',(e,d)=>{e.stopPropagation();sel=sel===d.id?null:d.id;hl()});
- nd.on('contextmenu',(e,d)=>{if(!fpOn())return;e.preventDefault();delete fppos[d.id];fpSave();d.fx=null;d.fy=null;sim.alpha(.3).restart()});
+ nd.on('contextmenu',(e,d)=>{if(!fpOn())return;e.preventDefault();delete fppos[d.id];fpSave();draw(true)});
+ if(fpOn())nd.filter(d=>d.park).append('text').attr('x',-10).attr('y',-11).attr('text-anchor','start').attr('font-size',9).attr('fill','#aaa').text('drag to place');
  if(fpOn())nd.filter(d=>d.ofl!=null).style('opacity',.55).append('text').attr('x',0).attr('y',-11).attr('text-anchor','middle').attr('font-size',9).attr('fill','#fc6').text(d=>'\u2195 '+fpName(d.ofl));
  sim=d3.forceSimulation(M.nodes)
   .force('link',d3.forceLink(M.links).id(d=>d.id).distance(RING*.9).strength(.25))
