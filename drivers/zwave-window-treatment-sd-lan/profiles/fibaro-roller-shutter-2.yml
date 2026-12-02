@@ -2,6 +2,8 @@ name: fibaro-roller-shutter-2
 components:
 - id: main
   capabilities:
+  - id: perfectworld33337.zwaveMesh
+    version: 1
   - id: windowShade
     version: 1
   - id: windowShadeLevel

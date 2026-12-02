@@ -2,6 +2,8 @@ name: zxt-120-sd
 components:
   - id: main
     capabilities:
+      - id: perfectworld33337.zwaveMesh
+        version: 1
       - id: thermostatMode
         version: 1
       - id: thermostatCoolingSetpoint

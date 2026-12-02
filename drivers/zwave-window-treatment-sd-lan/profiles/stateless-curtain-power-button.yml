@@ -2,6 +2,8 @@ name: stateless-curtain-power-button
 components:
 - id: main
   capabilities:
+  - id: perfectworld33337.zwaveMesh
+    version: 1
   - id: statelessCurtainPowerButton
     version: 1
   - id: refresh

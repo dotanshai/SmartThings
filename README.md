@@ -116,9 +116,10 @@ The **Mesh** tab is built from neighbor tables reported by routers (plugs, switc
 | ONVIF Camera NVR SD |  | [source](drivers/onvif-camera-nvr-sd) |
 | WiFi Presence SD |  | [source](drivers/wifi-presence-sd) |
 | Zigbee Leakage Sensor SD |  | [source](drivers/zigbee-leakage-sensor-sd) |
-| Z-Wave Window Treatment SD LAN |  | [source](drivers/zwave-window-treatment-sd-lan) |
-| ZXT-120 SD |  | [source](drivers/zxt-120-sd) |
+| Z-Wave Window Treatment SD LAN | ✓ Z-Wave route | [source](drivers/zwave-window-treatment-sd-lan) |
+| ZXT-120 SD | ✓ Z-Wave route | [source](drivers/zxt-120-sd) |
 | Z-Wave Switch SD | ✓ Z-Wave route | [source](drivers/zwave-switch-sd) – fork of the SmartThings stock Z-Wave Switch driver |
+| Z-Wave Range Extender SD | ✓ Z-Wave route | [source](drivers/zwave-range-extender-sd) – fork of the SmartThings stock Z-Wave Range Extender driver |
 ### 🏠 Floor plan mode
 - In the **Mesh** tab click **Upload plan…** and choose a PNG/JPG of your apartment (screenshot a PDF first).
 - Drag each device to its room – it stays pinned; right-click a device to un-pin it.

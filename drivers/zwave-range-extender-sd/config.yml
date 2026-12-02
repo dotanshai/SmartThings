@@ -1,0 +1,6 @@
+name: 'Z-Wave Range Extender SD'
+packageKey: 'zwave-range-extender-sd'
+permissions:
+  zwave: {}
+description: "SmartThings driver for Z-Wave range extender devices"
+vendorSupportInformation: "https://support.smartthings.com"

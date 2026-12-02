@@ -74,7 +74,8 @@ async function refresh(){if(busy)return;busy=true;clearTimeout(timer);$('err2').
   rows=await pool(D,6,async d=>{let st=null,hl=null;
    try{st=await api('/devices/'+d.deviceId+'/status')}catch(e){if(e.code==401||e.code==403)throw e}
    try{hl=(await api('/devices/'+d.deviceId+'/health')).state}catch(e){}
-   return{id:d.deviceId,loc:d.locationId,hub:d.zwave.hubId,nwk:nid(d.zwave.networkId),label:d.label||d.name||d.deviceId,health:hl,mesh:st?meshOf(st):null};});
+   const hasCap=(d.components||[]).some(c=>(c.capabilities||[]).some(x=>x.id==CAP));
+   return{id:d.deviceId,hasCap,loc:d.locationId,hub:d.zwave.hubId,nwk:nid(d.zwave.networkId),label:d.label||d.name||d.deviceId,health:hl,mesh:st?meshOf(st):null};});
   last=new Date();draw(false);
  }catch(e){if(fail(e)){busy=false;return}}
  busy=false;nextAt=Date.now()+(+$('iv').value)*1000;timer=setTimeout(refresh,(+$('iv').value)*1000);}
@@ -142,7 +143,7 @@ function draw(force){
  sel=sel&&M.map.has(sel)?sel:null;hl();}
 function tip(d){const dv=d.dev,m=dv&&dv.mesh;if(d.kind=='hub')return'Hub (Z-Wave node '+d.id+')';
  return `${d.label} · node ${d.id}${dv?(dv.health=='OFFLINE'?'\n🔴 OFFLINE':'\n🟢 online'):'\nNot in your device list (another hub, a removed device or a ghost)'}`+
-  (m?`\nhops ${hopsOf(m).length} · sent ${m.tx??'-'} · received ${m.rx??'-'} · failed ${m.fail??'-'}`:dv?'\nno route reported (driver without route reporting)':'')+(d.relayFor.length?`\nrepeats for ${d.relayFor.length} device(s)`:'')}
+  (m?`\nhops ${hopsOf(m).length} · sent ${m.tx??'-'} · received ${m.rx??'-'} · failed ${m.fail??'-'}`:dv?(dv.hasCap?'\nno route stored by the hub for this node':'\nno route reported (its driver does not publish routes)'):'')+(d.relayFor.length?`\nrepeats for ${d.relayFor.length} device(s)`:'')}
 function restyle(){if(!MG||!MG.nd)return;MG.nd.select('.sh').attr('fill',nfill).attr('stroke',d=>d.dev&&d.dev.health=='OFFLINE'?'#ff3b3b':d.dev&&d.dev.mesh?'#fff':'#000').attr('stroke-width',d=>d.dev&&d.dev.health=='OFFLINE'?3:d.dev&&d.dev.mesh?2.5:1)}
 function hl(){const M=MG;if(!M||!M.nd)return;const nm=id=>{const n=M.map.get(id);return n?n.label:id};
  const P=new Set(),PN=new Set();let txt='';
@@ -151,7 +152,7 @@ function hl(){const M=MG;if(!M||!M.nd)return;const nm=id=>{const n=M.map.get(id)
    const m=n.dev.mesh,fr=failRate(m);
    txt=`<b>Route to hub:</b> `+p.map(x=>`<span dir="auto">${esc(x==M.H?'HUB':nm(x))}</span>`).join(' <b>→</b> ')+` · ${p.length-2} repeater(s) · failed ${m.fail??0}/${m.tx??0}`+(fr!=null?` (<b style="color:${fC(fr)}">${(fr*100).toFixed(1)}%</b>)`:'')+(m.at?` · updated ${age(m.at)}`:'');}
   else if(n&&n.kind=='hub')txt='<b>Hub</b> · node '+n.id;
-  else txt=`<b dir="auto">${esc(n?n.label:sel)}</b> · no route reported`+(n&&n.dev?' – its driver does not publish routes yet':' – not in your device list');
+  else txt=`<b dir="auto">${esc(n?n.label:sel)}</b> · no route reported`+(n&&n.dev?(n.dev.hasCap?' – the hub stores no route for this node':' – its driver does not publish routes yet'):' – not in your device list');
   if(n&&n.relayFor.length){n.relayFor.forEach(x=>PN.add(x));txt+=`<br><b>Repeats for ${n.relayFor.length}:</b> `+n.relayFor.map(x=>`<span dir="auto">${esc(nm(x))}</span>`).join(', ')}}
  M.lk.attr('opacity',l=>!sel?.75:P.has(l)?1:.12).attr('stroke',l=>P.has(l)?'#fff':'#888');
  M.nd.attr('opacity',d=>!sel||PN.has(d.id)?1:.3);$('mroute').innerHTML=txt;
@@ -159,7 +160,7 @@ function hl(){const M=MG;if(!M||!M.nd)return;const nm=id=>{const n=M.map.get(id)
  const reps=rows.filter(vis).filter(d=>d.mesh).length;$('minfo').innerHTML=M.links.length?`${reps} device(s) report a route · ${M.nodes.length} nodes · ${M.nodes.filter(n=>!n.dev&&n.kind!='hub').length} unknown node(s)`:$('minfo').innerHTML}
 function table(){const R=rows.filter(vis),M=MG,nm=id=>{const n=M&&M.map.get(id);return n?n.label:id},ord=M?M.order:'dev';
  const out=R.map(d=>{const m=d.mesh,p=m?pathOf(d,ord):null,fr=failRate(m),rf=M&&M.map.get(d.nwk)?M.map.get(d.nwk).relayFor:[];
-  return{d,html:`<tr data-n="${esc(d.nwk)}" style="cursor:pointer"><td dir="auto">${esc(d.label)}</td><td>${esc(d.nwk)}</td><td dir="auto">${m?(p.length>1?p.slice(1).map(x=>esc(nm(x))).join(' → ')+' → HUB':'direct'):'<span style="color:#777">not reported</span>'}</td><td>${m?p.length-1:'-'}</td><td dir="auto">${rf.length?rf.length+': '+rf.map(x=>esc(nm(x))).join(', '):''}</td><td>${m?m.tx??'-':'-'}</td><td>${m?m.rx??'-':'-'}</td><td style="color:${fC(fr)}">${m?(m.fail??0)+(fr!=null?' ('+(fr*100).toFixed(1)+'%)':''):'-'}</td><td style="color:${d.health=='OFFLINE'?'#e74c3c':''}">${esc(d.health)}</td><td>${m?age(m.at):''}</td></tr>`,k:m?p.length:-1}});
+  return{d,html:`<tr data-n="${esc(d.nwk)}" style="cursor:pointer"><td dir="auto">${esc(d.label)}</td><td>${esc(d.nwk)}</td><td dir="auto">${m?(p.length>1?p.slice(1).map(x=>esc(nm(x))).join(' → ')+' → HUB':'direct'):(d.hasCap?'<span style="color:#777">no route stored by hub</span>':'<span style="color:#777">driver does not report</span>')}</td><td>${m?p.length-1:'-'}</td><td dir="auto">${rf.length?rf.length+': '+rf.map(x=>esc(nm(x))).join(', '):''}</td><td>${m?m.tx??'-':'-'}</td><td>${m?m.rx??'-':'-'}</td><td style="color:${fC(fr)}">${m?(m.fail??0)+(fr!=null?' ('+(fr*100).toFixed(1)+'%)':''):'-'}</td><td style="color:${d.health=='OFFLINE'?'#e74c3c':''}">${esc(d.health)}</td><td>${m?age(m.at):''}</td></tr>`,k:m?p.length:-1}});
  out.sort((a,b)=>b.k-a.k||a.d.label.localeCompare(b.d.label));$('tb').innerHTML=out.map(x=>x.html).join('');
  $('tb').querySelectorAll('tr').forEach(tr=>tr.onclick=()=>{sel=tr.dataset.n;hl();$('mesh').scrollIntoView({behavior:'smooth'})})}
 /* ---------- ui ---------- */

@@ -16,7 +16,7 @@ local function hex(v)
 end
 
 local function diag(device, msg)
-  if first_sweep then log.info(string.format("[mesh] %s: %s", tostring(device.label or device.id), msg)) end
+  if device:get_field("_mesh_diag") ~= msg then device:set_field("_mesh_diag", msg); log.info(string.format("[mesh] %s: %s", tostring(device.label or device.id), msg)) end
 end
 
 local function build(driver, device)

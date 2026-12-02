@@ -231,4 +231,5 @@ local driver_template = {
 defaults.register_for_default_handlers(driver_template, driver_template.supported_capabilities)
 --- @type st.zwave.Driver
 local window_treatment = ZwaveDriver("zwave_window_treatment", driver_template)
+require("mesh_report").attach(window_treatment)
 window_treatment:run()

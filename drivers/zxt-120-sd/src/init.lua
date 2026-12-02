@@ -196,4 +196,5 @@ local driver_template = {
 
 defaults.register_for_default_handlers(driver_template, driver_template.supported_capabilities)
 local driver = ZwaveDriver("zxt-120-sd", driver_template)
+require("mesh_report").attach(driver)
 driver:run()
