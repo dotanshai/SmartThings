@@ -28,7 +28,7 @@ footer{color:var(--mut);font-size:12px;margin-top:20px}
 <h2>Z-Wave Route Map <small>for SmartThings · routes the hub uses</small></h2>
 <div id="login" class="card">
 <p>Paste a SmartThings Personal Access Token. Create one at <a href="https://account.smartthings.com/tokens" target="_blank">account.smartthings.com/tokens</a> with <b>Devices → List all devices + See all devices</b>. New tokens expire after 24h.</p>
-<p style="color:var(--mut);font-size:13px">The token is used only in your browser and is sent only to api.smartthings.com. SmartThings does not expose Z-Wave neighbor tables, so this map shows the <b>last working route</b> the hub stores for each device (hub → repeaters → device). A device shows its route only if its Edge driver publishes it (the <b>SD</b> Z-Wave drivers in my channel).</p>
+<p style="color:var(--mut);font-size:13px">The token is used only in your browser and is sent only to api.smartthings.com. SmartThings does not expose Z-Wave neighbor tables, so this map shows the <b>last route the hub stored</b> for each device (hub → repeaters → device). The hub refreshes that record only now and then, so it is not live. A device shows its route only if its Edge driver publishes it (the <b>SD</b> Z-Wave drivers in my channel).</p>
 <input id="tok" type="password" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"><br>
 <label style="font-size:13px"><input type="checkbox" id="rem"> Remember on this device</label><br>
 <button id="go">Connect</button><div id="err"></div>
@@ -51,7 +51,7 @@ footer{color:var(--mut);font-size:12px;margin-top:20px}
 <span id="mleg"></span><span>Click a node for its route · drag · scroll/pinch to zoom</span></p>
 <svg id="mesh" viewBox="0 0 1000 800"></svg>
 <div id="mroute"></div><div id="minfo"></div>
-<div class="tw"><table><thead><tr><th>Device</th><th>Node</th><th>Route to hub</th><th>Hops</th><th>Repeats for</th><th>Sent</th><th>Received</th><th>Failed</th><th>Health</th><th>Route updated</th></tr></thead><tbody id="tb"></tbody></table></div>
+<div class="tw"><table><thead><tr><th>Device</th><th>Node</th><th>Route to hub</th><th>Hops</th><th>Repeats for</th><th>Sent</th><th>Received</th><th>Failed</th><th>Health</th><th>Published</th></tr></thead><tbody id="tb"></tbody></table></div>
 </div>
 <footer>By Shai D. · <a href="../zigbee-map/">Zigbee map</a> · <a href="https://github.com/dotanshai/SmartThings" target="_blank">GitHub</a> · <a href="https://buymeacoffee.com/dotan_shai" target="_blank">Buy me a coffee</a></footer>
 <script>
@@ -159,7 +159,7 @@ function hl(){const M=MG;if(!M||!M.nd)return;const nm=id=>{const n=M.map.get(id)
  if(sel){const n=M.map.get(sel),p=M.paths[sel];PN.add(sel);
   if(p){p.forEach(x=>PN.add(x));for(let i=0;i<p.length-1;i++){const k=p[i]<p[i+1]?p[i]+'|'+p[i+1]:p[i+1]+'|'+p[i];M.links.forEach(l=>{if((l.a<l.b?l.a+'|'+l.b:l.b+'|'+l.a)==k)P.add(l)})}
    const m=n.dev.mesh,fr=failRate(m);
-   txt=`<b>Route to hub:</b> `+p.map(x=>`<span dir="auto">${esc(x==M.H?'HUB':nm(x))}</span>`).join(' <b>→</b> ')+` · ${p.length-2} repeater(s) · failed ${m.fail??0}/${m.tx??0}`+(fr!=null?` (<b style="color:${fC(fr)}">${(fr*100).toFixed(1)}%</b>)`:'')+(m.at?` · updated ${age(m.at)}`:'');}
+   txt=`<b>Last stored route to hub:</b> `+p.map(x=>`<span dir="auto">${esc(x==M.H?'HUB':nm(x))}</span>`).join(' <b>→</b> ')+` · ${p.length-2} repeater(s) · failed ${m.fail??0}/${m.tx??0}`+(fr!=null?` (<b style="color:${fC(fr)}">${(fr*100).toFixed(1)}%</b>)`:'')+(m.at?` · published ${age(m.at)} (hub's last stored route, not live)`:'');}
   else if(n&&n.kind=='hub')txt='<b>Hub</b> · node '+n.id;
   else txt=`<b dir="auto">${esc(n?n.label:sel)}</b> · no route reported`+(n&&n.dev?(n.dev.hasCap?' – the hub stores no route for this node':' – its driver does not publish routes yet'):' – not in your device list');
   if(n&&n.relayFor.length){n.relayFor.forEach(x=>PN.add(x));txt+=`<br><b>Repeats for ${n.relayFor.length}:</b> `+n.relayFor.map(x=>`<span dir="auto">${esc(nm(x))}</span>`).join(', ')}}
