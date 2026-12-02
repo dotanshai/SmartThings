@@ -147,4 +147,6 @@ Map of your SmartThings Z-Wave network, in the browser (PC or phone):
 **Token:** same as the Zigbee map (*Devices → List all devices + See all devices*). The token stays in your browser and is sent only to SmartThings.
 
 SmartThings does not expose Z-Wave neighbor tables, so this map shows routes, not neighbors. A device shows its route only if its driver publishes it (the *Z-Wave route* drivers in the table above). Repeaters that do not report still appear, labelled from your device list. Nodes the hub routes through that are not in your device list show as **? node XX**.
+
+**Floor plan:** tick *Floor plan* and drag each device to its room – it stays pinned (right-click to un-pin). The plans and floors are shared with the Zigbee map in the same browser; *Export / Import layout* moves them to another browser or phone.
 <!-- ZWAVE-MAP END -->
