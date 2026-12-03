@@ -28,7 +28,7 @@ footer{color:var(--mut);font-size:12px;margin-top:20px}
 <h2>Z-Wave Route Map <small>for SmartThings · routes the hub uses</small></h2>
 <div id="login" class="card">
 <p>Paste a SmartThings Personal Access Token. Create one at <a href="https://account.smartthings.com/tokens" target="_blank">account.smartthings.com/tokens</a> with <b>Devices → List all devices + See all devices</b>. New tokens expire after 24h.</p>
-<p style="color:var(--mut);font-size:13px">The token is used only in your browser and is sent only to api.smartthings.com. SmartThings does not expose Z-Wave neighbor tables, so this map shows the <b>last route the hub stored</b> for each device (hub → repeaters → device). The hub refreshes that record only now and then, so it is not live. A device shows its route only if its Edge driver publishes it (the <b>SD</b> Z-Wave drivers in my channel).</p>
+<p style="color:var(--mut);font-size:13px">The token is used only in your browser and is sent only to api.smartthings.com. SmartThings does not expose Z-Wave neighbor tables, so this map shows the <b>last route the hub stored</b> for each device (hub → repeaters → device). That record is a stored snapshot (it did not change in tests with traffic, a Z-Wave repair or a hub reboot), so treat the map as the mesh's historical structure, not live routing. Recently added devices may have no stored route. A device shows its route only if its Edge driver publishes it (the <b>SD</b> Z-Wave drivers in my channel).</p>
 <input id="tok" type="password" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"><br>
 <label style="font-size:13px"><input type="checkbox" id="rem"> Remember on this device</label><br>
 <button id="go">Connect</button><div id="err"></div>
