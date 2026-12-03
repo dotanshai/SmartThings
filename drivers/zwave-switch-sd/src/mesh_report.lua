@@ -36,10 +36,17 @@ local function build(driver, device)
   local m = mesh.metrics or {}
   local hub = (driver.environment_info and driver.environment_info.hub_zwave_id) or 1
   local key = table.concat(route, ">") .. "|" .. tostring(mesh.updatedTime)
+  local nb = device:get_field("_nbr")
+  if type(nb) == "table" then
+    local ks = {}
+    for k, v in pairs(nb) do ks[#ks + 1] = k .. ":" .. tostring(v) end
+    table.sort(ks); key = key .. "|" .. table.concat(ks, ",")
+  end
   local value = json.encode({
     node = hex(device.device_network_id), hub = hex(hub), route = route, hops = #route,
     tx = m.totalTransmittedMessages, rx = m.totalReceivedMessages, fail = m.transmitFailures, ts = os.time(),
     upd = mesh.updatedTime,
+    nbr = device:get_field("_nbr"),
   })
   return value, key
 end
@@ -58,6 +65,105 @@ function M.report(driver, device)
   log.info(string.format("[mesh] %s route %s", tostring(device.label or device.id), key))
 end
 
+
+-- ---------- Neighbor probe (Powerlevel Test Node) ----------
+-- Each device sends test frames DIRECTLY (no routing) to every node id and reports
+-- how many were acknowledged: a real, current neighbor list measured by the device.
+local cc = require "st.zwave.CommandClass"
+local Powerlevel = (require "st.zwave.CommandClass.Powerlevel")({ version = 1 })
+local PROBE_FRAMES = 6
+local PROBE_START_SEC = 90
+local PROBE_EVERY_SEC = 24 * 3600
+local probe = { queue = {}, cur = nil, res = {}, prepared = false }
+
+function M.prepare(template)
+  template.zwave_handlers = template.zwave_handlers or {}
+  template.zwave_handlers[cc.POWERLEVEL] = template.zwave_handlers[cc.POWERLEVEL] or {}
+  template.zwave_handlers[cc.POWERLEVEL][Powerlevel.TEST_NODE_REPORT] = function(driver, device, cmd)
+    M.on_test_report(driver, device, cmd)
+  end
+  probe.prepared = true
+end
+
+local step
+
+local function record(driver, job, status, acks)
+  local r = probe.res[job.id] or {}
+  probe.res[job.id] = r
+  if acks and acks > 0 then r[string.format("%02X", job.t)] = acks end
+  if acks and acks > 0 then
+    log.info(string.format("[nbr] %s -> %02X: %d/%d", tostring(job.label), job.t, acks, PROBE_FRAMES))
+  end
+  if job.last then
+    local dev = driver:get_device_info(job.id)
+    if dev then
+      dev:set_field("_nbr", r, { persist = true })
+      local n = 0; for _ in pairs(r) do n = n + 1 end
+      log.info(string.format("[nbr] %s done: %d neighbors", tostring(job.label), n))
+      pcall(M.report, driver, dev)
+    end
+    probe.res[job.id] = nil
+  end
+end
+
+local function poll(driver)
+  local job = probe.cur
+  if not job then return end
+  job.tries = job.tries + 1
+  if job.tries > 4 then
+    record(driver, job, -1, 0)
+    probe.cur = nil
+    driver:call_with_delay(1, function() step(driver) end)
+    return
+  end
+  local dev = driver:get_device_info(job.id)
+  if dev then dev:send(Powerlevel:TestNodeGet({})) end
+  job.timer = driver:call_with_delay(3, function() poll(driver) end)
+end
+
+step = function(driver)
+  local job = table.remove(probe.queue, 1)
+  probe.cur = job
+  if not job then log.info("[nbr] probe finished"); return end
+  local dev = driver:get_device_info(job.id)
+  if not dev then probe.cur = nil; return step(driver) end
+  job.tries = 0
+  dev:send(Powerlevel:TestNodeSet({ test_node_id = job.t, power_level = 0, test_frame_count = PROBE_FRAMES }))
+  job.timer = driver:call_with_delay(4, function() poll(driver) end)
+end
+
+function M.on_test_report(driver, device, cmd)
+  local job = probe.cur
+  if not job or job.id ~= device.id then return end
+  local st = cmd.args.status_of_operation
+  if st == 2 then return end -- still in progress; poll() asks again
+  if job.timer then driver:cancel_timer(job.timer) end
+  record(driver, job, st, cmd.args.test_frame_count or 0)
+  probe.cur = nil
+  driver:call_with_delay(1, function() step(driver) end)
+end
+
+local function start_probe(driver)
+  if probe.cur or #probe.queue > 0 then return end
+  local devs, maxn = {}, 0x20
+  for _, dev in ipairs(driver:get_devices()) do
+    if dev.network_type == require("st.device").NETWORK_TYPE_ZWAVE and dev.device_network_id then
+      local n = tonumber(dev.device_network_id, 16)
+      if n then devs[#devs + 1] = { dev = dev, n = n }; if n + 8 > maxn then maxn = n + 8 end end
+    end
+  end
+  if maxn > 232 then maxn = 232 end
+  for _, d in ipairs(devs) do
+    local targets = {}
+    for t = 1, maxn do if t ~= d.n then targets[#targets + 1] = t end end
+    for i, t in ipairs(targets) do
+      probe.queue[#probe.queue + 1] = { id = d.dev.id, label = d.dev.label, t = t, last = (i == #targets) }
+    end
+  end
+  log.info(string.format("[nbr] probe start: %d devices, node ids 01-%02X, %d tests", #devs, maxn, #probe.queue))
+  step(driver)
+end
+
 function M.attach(driver)
   local function sweep()
     local devs = driver:get_devices()
@@ -71,6 +177,10 @@ function M.attach(driver)
   log.info("[mesh] attached")
   driver:call_with_delay(20, sweep)
   driver:call_on_schedule(SWEEP_SEC, sweep, "zwave_mesh_sweep")
+  if probe.prepared then
+    driver:call_with_delay(PROBE_START_SEC, function() start_probe(driver) end)
+    driver:call_on_schedule(PROBE_EVERY_SEC, function() start_probe(driver) end, "zwave_nbr_probe")
+  end
 end
 
 return M
