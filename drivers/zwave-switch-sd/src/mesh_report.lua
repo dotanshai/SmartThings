@@ -69,12 +69,15 @@ end
 -- ---------- Neighbor probe (Powerlevel Test Node) ----------
 -- Each device sends test frames DIRECTLY (no routing) to every node id and reports
 -- how many were acknowledged: a real, current neighbor list measured by the device.
+-- Per device we first calibrate the security encapsulation against the hub (node 01).
+local zw = require "st.zwave"
 local cc = require "st.zwave.CommandClass"
 local Powerlevel = (require "st.zwave.CommandClass.Powerlevel")({ version = 1 })
 local PROBE_FRAMES = 6
 local PROBE_START_SEC = 90
 local PROBE_EVERY_SEC = 24 * 3600
-local probe = { queue = {}, cur = nil, res = {}, prepared = false }
+local MODES = { { "AUTO", zw.ENCAP.AUTO }, { "S0", zw.ENCAP.S0 }, { "NONE", zw.ENCAP.NONE }, { "S2_UNAUTH", zw.ENCAP.S2_UNAUTH }, { "S2_AUTH", zw.ENCAP.S2_AUTH } }
+local probe = { prepared = false, running = false }
 
 function M.prepare(template)
   template.zwave_handlers = template.zwave_handlers or {}
@@ -85,83 +88,118 @@ function M.prepare(template)
   probe.prepared = true
 end
 
-local step
+local next_test
 
-local function record(driver, job, status, acks)
-  local r = probe.res[job.id] or {}
-  probe.res[job.id] = r
-  if acks and acks > 0 then r[string.format("%02X", job.t)] = acks end
-  if acks and acks > 0 then
-    log.info(string.format("[nbr] %s -> %02X: %d/%d", tostring(job.label), job.t, acks, PROBE_FRAMES))
+local function cur_dev(driver)
+  local d = probe.devs and probe.devs[probe.di]
+  return d and driver:get_device_info(d.id), d
+end
+
+local function send(dev, cmd_ctor, args)
+  local m = MODES[probe.mode or 1]
+  dev:send(cmd_ctor(Powerlevel, args, { encap = m[2] }))
+end
+
+local function finish_device(driver, ok)
+  local dev, d = cur_dev(driver)
+  if dev and ok then
+    dev:set_field("_nbr", probe.res, { persist = true })
+    dev:set_field("_nbr_mode", probe.mode, { persist = true })
+    local n = 0; for _ in pairs(probe.res) do n = n + 1 end
+    log.info(string.format("[nbr] %s done: %d neighbors (mode %s)", tostring(d.label), n, MODES[probe.mode][1]))
+    pcall(M.report, driver, dev)
+  elseif d then
+    log.warn(string.format("[nbr] %s: no Powerlevel reply in any security mode - skipped", tostring(d.label)))
   end
-  if job.last then
-    local dev = driver:get_device_info(job.id)
-    if dev then
-      dev:set_field("_nbr", r, { persist = true })
-      local n = 0; for _ in pairs(r) do n = n + 1 end
-      log.info(string.format("[nbr] %s done: %d neighbors", tostring(job.label), n))
-      pcall(M.report, driver, dev)
+  probe.di = probe.di + 1
+  probe.ti, probe.res, probe.calibrated = 0, {}, false
+  local nd = probe.devs[probe.di]
+  probe.mode = nd and (driver:get_device_info(nd.id) and driver:get_device_info(nd.id):get_field("_nbr_mode")) or 1
+  driver:call_with_delay(1, function() next_test(driver) end)
+end
+
+-- result of one test: acks = number acknowledged, or nil on timeout
+local function result(driver, acks)
+  probe.waiting = false
+  local d = probe.devs[probe.di]
+  if not probe.calibrated then
+    if acks ~= nil then
+      probe.calibrated = true
+      log.info(string.format("[nbr] %s answers in mode %s (hub %d/%d)", tostring(d.label), MODES[probe.mode][1], acks, PROBE_FRAMES))
+      if acks > 0 then probe.res["01"] = acks end
+    elseif probe.mode < #MODES then
+      probe.mode = probe.mode + 1
+    else
+      return finish_device(driver, false)
     end
-    probe.res[job.id] = nil
+  else
+    local t = probe.targets[probe.ti]
+    if acks and acks > 0 then
+      probe.res[string.format("%02X", t)] = acks
+      log.info(string.format("[nbr] %s -> %02X: %d/%d", tostring(d.label), t, acks, PROBE_FRAMES))
+    end
   end
+  driver:call_with_delay(1, function() next_test(driver) end)
 end
 
-local function poll(driver)
-  local job = probe.cur
-  if not job then return end
-  job.tries = job.tries + 1
-  if job.tries > 4 then
-    record(driver, job, -1, 0)
-    probe.cur = nil
-    driver:call_with_delay(1, function() step(driver) end)
-    return
-  end
-  local dev = driver:get_device_info(job.id)
-  if dev then dev:send(Powerlevel:TestNodeGet({})) end
-  job.timer = driver:call_with_delay(3, function() poll(driver) end)
+local function poll(driver, tries)
+  if not probe.waiting then return end
+  if tries > 3 then return result(driver, nil) end
+  local dev = cur_dev(driver)
+  if dev then send(dev, Powerlevel.TestNodeGet, {}) end
+  probe.timer = driver:call_with_delay(2, function() poll(driver, tries + 1) end)
 end
 
-step = function(driver)
-  local job = table.remove(probe.queue, 1)
-  probe.cur = job
-  if not job then log.info("[nbr] probe finished"); return end
-  local dev = driver:get_device_info(job.id)
-  if not dev then probe.cur = nil; return step(driver) end
-  job.tries = 0
-  dev:send(Powerlevel:TestNodeSet({ test_node_id = job.t, power_level = 0, test_frame_count = PROBE_FRAMES }))
-  job.timer = driver:call_with_delay(4, function() poll(driver) end)
+next_test = function(driver)
+  local dev, d = cur_dev(driver)
+  if not d then probe.running = false; log.info("[nbr] probe finished"); return end
+  if not dev then return finish_device(driver, false) end
+  local t
+  if not probe.calibrated then
+    t = 1
+  else
+    probe.ti = probe.ti + 1
+    t = probe.targets[probe.ti]
+    if t == d.n then probe.ti = probe.ti + 1; t = probe.targets[probe.ti] end
+    if not t then return finish_device(driver, true) end
+    if t == 1 then return next_test(driver) end -- hub already measured during calibration
+  end
+  probe.waiting = true
+  send(dev, Powerlevel.TestNodeSet, { test_node_id = t, power_level = 0, test_frame_count = PROBE_FRAMES })
+  probe.timer = driver:call_with_delay(3, function() poll(driver, 1) end)
 end
 
 function M.on_test_report(driver, device, cmd)
-  local job = probe.cur
-  if not job or job.id ~= device.id then return end
-  local st = cmd.args.status_of_operation
-  if st == 2 then return end -- still in progress; poll() asks again
-  if job.timer then driver:cancel_timer(job.timer) end
-  record(driver, job, st, cmd.args.test_frame_count or 0)
-  probe.cur = nil
-  driver:call_with_delay(1, function() step(driver) end)
+  local d = probe.devs and probe.devs[probe.di]
+  if not probe.waiting or not d or d.id ~= device.id then return end
+  if cmd.args.status_of_operation == 2 then return end -- in progress; poll asks again
+  if probe.timer then driver:cancel_timer(probe.timer) end
+  result(driver, cmd.args.test_frame_count or 0)
 end
 
 local function start_probe(driver)
-  if probe.cur or #probe.queue > 0 then return end
+  if probe.running then return end
   local devs, maxn = {}, 0x20
+  local function seen(n) if n and n + 0x14 > maxn then maxn = n + 0x14 end end
   for _, dev in ipairs(driver:get_devices()) do
     if dev.network_type == require("st.device").NETWORK_TYPE_ZWAVE and dev.device_network_id then
       local n = tonumber(dev.device_network_id, 16)
-      if n then devs[#devs + 1] = { dev = dev, n = n }; if n + 8 > maxn then maxn = n + 8 end end
+      if n then
+        devs[#devs + 1] = { id = dev.id, label = dev.label, n = n }; seen(n)
+        local data = (dev.st_store or {}).data or {}
+        local mi = data.meshInfo
+        if type(mi) == "string" then local ok, t = pcall(json.decode, mi); mi = ok and t or nil end
+        if type(mi) == "table" then for _, r in ipairs(mi.route or {}) do seen(tonumber(tostring(r.deviceId), 16)) end end
+      end
     end
   end
   if maxn > 232 then maxn = 232 end
-  for _, d in ipairs(devs) do
-    local targets = {}
-    for t = 1, maxn do if t ~= d.n then targets[#targets + 1] = t end end
-    for i, t in ipairs(targets) do
-      probe.queue[#probe.queue + 1] = { id = d.dev.id, label = d.dev.label, t = t, last = (i == #targets) }
-    end
-  end
-  log.info(string.format("[nbr] probe start: %d devices, node ids 01-%02X, %d tests", #devs, maxn, #probe.queue))
-  step(driver)
+  probe.targets = {}
+  for t = 1, maxn do probe.targets[#probe.targets + 1] = t end
+  probe.devs, probe.di, probe.ti, probe.res, probe.calibrated, probe.running = devs, 1, 0, {}, false, true
+  probe.mode = (devs[1] and driver:get_device_info(devs[1].id) and driver:get_device_info(devs[1].id):get_field("_nbr_mode")) or 1
+  log.info(string.format("[nbr] probe start: %d devices, node ids 01-%02X", #devs, maxn))
+  next_test(driver)
 end
 
 function M.attach(driver)
