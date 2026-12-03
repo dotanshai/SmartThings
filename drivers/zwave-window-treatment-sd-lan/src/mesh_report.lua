@@ -35,10 +35,11 @@ local function build(driver, device)
   for _, node in ipairs(mesh.route or {}) do route[#route + 1] = hex(node.deviceId) end
   local m = mesh.metrics or {}
   local hub = (driver.environment_info and driver.environment_info.hub_zwave_id) or 1
-  local key = table.concat(route, ">")
+  local key = table.concat(route, ">") .. "|" .. tostring(mesh.updatedTime)
   local value = json.encode({
     node = hex(device.device_network_id), hub = hex(hub), route = route, hops = #route,
     tx = m.totalTransmittedMessages, rx = m.totalReceivedMessages, fail = m.transmitFailures, ts = os.time(),
+    upd = mesh.updatedTime,
   })
   return value, key
 end
@@ -54,7 +55,7 @@ function M.report(driver, device)
   device:emit_event(capabilities[CAP_ID].mesh({ value = value }, { visibility = { displayed = false } }))
   device:set_field("_mesh_key", key)
   device:set_field("_mesh_ts", now)
-  log.info(string.format("[mesh] %s route %s", tostring(device.label or device.id), key ~= "" and key or "direct"))
+  log.info(string.format("[mesh] %s route %s", tostring(device.label or device.id), key))
 end
 
 function M.attach(driver)
