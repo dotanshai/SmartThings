@@ -133,7 +133,8 @@ defaults.register_for_default_handlers(driver_template,
   driver_template.supported_capabilities,
   {native_capability_cmds_enabled = true, native_capability_attrs_enabled = true})
 --- @type st.zwave.Driver
-require("mesh_report").prepare(driver_template)
+-- Neighbor probe disabled: the SmartThings hub does not pass Powerlevel Test Node reports to drivers (tested 2026-12-03)
+-- require("mesh_report").prepare(driver_template)
 local switch = ZwaveDriver("zwave_switch", driver_template)
 require("mesh_report").attach(switch)
 switch:run()
