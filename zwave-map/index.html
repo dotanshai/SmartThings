@@ -51,7 +51,7 @@ footer{color:var(--mut);font-size:12px;margin-top:20px}
 <span id="mleg"></span><span>Click a node for its route · drag · scroll/pinch to zoom</span></p>
 <svg id="mesh" viewBox="0 0 1000 800"></svg>
 <div id="mroute"></div><div id="minfo"></div>
-<div class="tw"><table><thead><tr><th>Device</th><th>Node</th><th>Route to hub</th><th>Hops</th><th>Repeats for</th><th>Sent</th><th>Received</th><th>Failed</th><th>Health</th><th>Published</th></tr></thead><tbody id="tb"></tbody></table></div>
+<div class="tw"><table><thead><tr><th>Device</th><th>Node</th><th>Route to hub</th><th>Hops</th><th>Repeats for</th><th>Sent</th><th>Received</th><th>Failed</th><th>Health</th><th>Hub stored</th></tr></thead><tbody id="tb"></tbody></table></div>
 </div>
 <footer>By Shai D. · <a href="../zigbee-map/">Zigbee map</a> · <a href="https://github.com/dotanshai/SmartThings" target="_blank">GitHub</a> · <a href="https://buymeacoffee.com/dotan_shai" target="_blank">Buy me a coffee</a></footer>
 <script>
@@ -159,7 +159,7 @@ function hl(){const M=MG;if(!M||!M.nd)return;const nm=id=>{const n=M.map.get(id)
  if(sel){const n=M.map.get(sel),p=M.paths[sel];PN.add(sel);
   if(p){p.forEach(x=>PN.add(x));for(let i=0;i<p.length-1;i++){const k=p[i]<p[i+1]?p[i]+'|'+p[i+1]:p[i+1]+'|'+p[i];M.links.forEach(l=>{if((l.a<l.b?l.a+'|'+l.b:l.b+'|'+l.a)==k)P.add(l)})}
    const m=n.dev.mesh,fr=failRate(m);
-   txt=`<b>Last stored route to hub:</b> `+p.map(x=>`<span dir="auto">${esc(x==M.H?'HUB':nm(x))}</span>`).join(' <b>→</b> ')+` · ${p.length-2} repeater(s) · failed ${m.fail??0}/${m.tx??0}`+(fr!=null?` (<b style="color:${fC(fr)}">${(fr*100).toFixed(1)}%</b>)`:'')+(m.at?` · published ${age(m.at)} (hub's last stored route, not live)`:'');}
+   txt=`<b>Last stored route to hub:</b> `+p.map(x=>`<span dir="auto">${esc(x==M.H?'HUB':nm(x))}</span>`).join(' <b>→</b> ')+` · ${p.length-2} repeater(s) · failed ${m.fail??0}/${m.tx??0}`+(fr!=null?` (<b style="color:${fC(fr)}">${(fr*100).toFixed(1)}%</b>)`:'')+(m.upd?` · stored by the hub on ${new Date(m.upd).toLocaleDateString()} (not live)`:m.at?` · published ${age(m.at)} (not live)`:'');}
   else if(n&&n.kind=='hub')txt='<b>Hub</b> · node '+n.id;
   else txt=`<b dir="auto">${esc(n?n.label:sel)}</b> · no route reported`+(n&&n.dev?(n.dev.hasCap?' – the hub stores no route for this node':' – its driver does not publish routes yet'):' – not in your device list');
   if(n&&n.relayFor.length){n.relayFor.forEach(x=>PN.add(x));txt+=`<br><b>Repeats for ${n.relayFor.length}:</b> `+n.relayFor.map(x=>`<span dir="auto">${esc(nm(x))}</span>`).join(', ')}}
@@ -169,7 +169,7 @@ function hl(){const M=MG;if(!M||!M.nd)return;const nm=id=>{const n=M.map.get(id)
  const reps=rows.filter(vis).filter(d=>d.mesh).length;$('minfo').innerHTML=M.links.length?`${reps} device(s) report a route · ${M.nodes.length} nodes · ${M.nodes.filter(n=>!n.dev&&n.kind!='hub').length} unknown node(s)`:$('minfo').innerHTML}
 function table(){const R=rows.filter(vis),M=MG,nm=id=>{const n=M&&M.map.get(id);return n?n.label:id},ord=M?M.order:'dev';
  const out=R.map(d=>{const m=d.mesh,p=m?pathOf(d,ord):null,fr=failRate(m),rf=M&&M.map.get(d.nwk)?M.map.get(d.nwk).relayFor:[];
-  return{d,html:`<tr data-n="${esc(d.nwk)}" style="cursor:pointer"><td dir="auto">${esc(d.label)}</td><td>${esc(d.nwk)}</td><td dir="auto">${m?(p.length>1?p.slice(1).map(x=>esc(nm(x))).join(' → ')+' → HUB':'direct'):(d.hasCap?'<span style="color:#777">no route stored by hub</span>':'<span style="color:#777">driver does not report</span>')}</td><td>${m?p.length-1:'-'}</td><td dir="auto">${rf.length?rf.length+': '+rf.map(x=>esc(nm(x))).join(', '):''}</td><td>${m?m.tx??'-':'-'}</td><td>${m?m.rx??'-':'-'}</td><td style="color:${fC(fr)}">${m?(m.fail??0)+(fr!=null?' ('+(fr*100).toFixed(1)+'%)':''):'-'}</td><td style="color:${d.health=='OFFLINE'?'#e74c3c':''}">${esc(d.health)}</td><td>${m?age(m.at):''}</td></tr>`,k:m?p.length:-1}});
+  return{d,html:`<tr data-n="${esc(d.nwk)}" style="cursor:pointer"><td dir="auto">${esc(d.label)}</td><td>${esc(d.nwk)}</td><td dir="auto">${m?(p.length>1?p.slice(1).map(x=>esc(nm(x))).join(' → ')+' → HUB':'direct'):(d.hasCap?'<span style="color:#777">no route stored by hub</span>':'<span style="color:#777">driver does not report</span>')}</td><td>${m?p.length-1:'-'}</td><td dir="auto">${rf.length?rf.length+': '+rf.map(x=>esc(nm(x))).join(', '):''}</td><td>${m?m.tx??'-':'-'}</td><td>${m?m.rx??'-':'-'}</td><td style="color:${fC(fr)}">${m?(m.fail??0)+(fr!=null?' ('+(fr*100).toFixed(1)+'%)':''):'-'}</td><td style="color:${d.health=='OFFLINE'?'#e74c3c':''}">${esc(d.health)}</td><td>${m?(m.upd?new Date(m.upd).toLocaleDateString():age(m.at)):''}</td></tr>`,k:m?p.length:-1}});
  out.sort((a,b)=>b.k-a.k||a.d.label.localeCompare(b.d.label));$('tb').innerHTML=out.map(x=>x.html).join('');
  $('tb').querySelectorAll('tr').forEach(tr=>tr.onclick=()=>{sel=tr.dataset.n;hl();$('mesh').scrollIntoView({behavior:'smooth'})})}
 /* ---------- floor plan (floors shared with the Zigbee map) ---------- */
