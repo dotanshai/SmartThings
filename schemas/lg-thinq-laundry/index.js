@@ -202,7 +202,34 @@ function shortDeviceId(externalDeviceId) {
   return (externalDeviceId || '').slice(-8);
 }
 
+// Time zone for cycle end times. Comes from the browser on the login page
+// (stored as data.timeZoneId at install). Installs from before that: Israel
+// accounts keep Israel time; everyone else falls back to a relative time
+// ("in 1h 25m") instead of a wrong absolute one. No SmartThings location
+// lookup anymore (the helper app is being discontinued by Samsung).
+function effectiveTimeZone(data) {
+  if (data && data.timeZoneId) return data.timeZoneId;
+  return String((data && data.countryCode) || '').toUpperCase() === 'IL' ? 'Asia/Jerusalem' : null;
+}
+
+function validTimeZone(tz) {
+  if (!tz || typeof tz !== 'string' || tz.length > 64) return undefined;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return tz; } catch (e) { return undefined; }
+}
+
+function relativeEnd(remainMinutes) {
+  const m = Math.max(0, Math.round(remainMinutes || 0));
+  if (m >= 1440) return '24h+';
+  if (m < 60) return `in ${m}m`;
+  return `in ${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+}
+
 function estimatedEndTime(remainMinutes, timeZoneId, timeFormat) {
+  if (!timeZoneId) return relativeEnd(remainMinutes);
+  return estimatedEndTimeAbs(remainMinutes, timeZoneId, timeFormat);
+}
+
+function estimatedEndTimeAbs(remainMinutes, timeZoneId, timeFormat) {
   const end = new Date(Date.now() + (remainMinutes || 0) * 60000);
   // Uses the user's own SmartThings location timezone when we have it
   // (resolved once via a one-time location-lookup consent flow — see the
@@ -295,6 +322,7 @@ function lgFetch(method, endpoint, { pat, clientId, countryCode, body } = {}) {
         if (res.statusCode >= 200 && res.statusCode < 300) {
           resolve(parsed.response !== undefined ? parsed.response : parsed);
         } else {
+          console.error(`LG API error: ${method} https://api-${region}.lgthinq.com/${endpoint} status=${res.statusCode} country=${countryCode} body=${String(data).slice(0, 500)}`);
           const msg = parsed?.error?.message || parsed?.message || data || `HTTP ${res.statusCode}`;
           reject(new Error(msg));
         }
@@ -504,7 +532,7 @@ const connector = new SchemaConnector()
         component.addState(CYCLE_TIMERS_CAP, 'totalTimeMinutes', s.totalMinutes, 'min');
         component.addState(CYCLE_TIMERS_CAP, 'remainingTimeFormatted', formatHM(s.remainMinutes));
         component.addState(CYCLE_TIMERS_CAP, 'totalTimeFormatted', formatHM(s.totalMinutes));
-        component.addState(CYCLE_TIMERS_CAP, 'estimatedEndTime', estimatedEndTime(s.remainMinutes, data.timeZoneId, data.timeFormat));
+        component.addState(CYCLE_TIMERS_CAP, 'estimatedEndTime', estimatedEndTime(s.remainMinutes, effectiveTimeZone(data), data.timeFormat));
         component.addState(CYCLE_TIMERS_CAP, 'timersVisible', shouldShowTimers(s) ? 'show' : 'hide');
         component.addState(LAUNDRY_CYCLES_CAP, 'cycleCount', effectiveCycleCount);
         component.addState(LAUNDRY_CYCLES_CAP, 'cycleComplete', stickyComplete ? 'yes' : 'no');
@@ -553,7 +581,8 @@ const connector = new SchemaConnector()
     if (!data) return;
 
     for (const device of devices) {
-      const component = response.addDevice(device.externalDeviceId).addComponent('main');
+      const deviceResp = response.addDevice(device.externalDeviceId);
+      const component = deviceResp.addComponent('main');
       const deviceId = device.externalDeviceId;
       const locationName = data.devices?.[deviceId]?.lastStatus?.locationName || 'MAIN';
 
@@ -596,7 +625,13 @@ const connector = new SchemaConnector()
           // physical machine recently (see module docstring). We can't
           // tell the user why from here yet — see README TODO.
           console.error('washer command failed:', e.message);
-          component.addState('st.switch', 'switch', turningOn ? 'off' : 'on');
+          const poweredOff = /POWER[ _]?OFF/i.test(e.message || '');
+          deviceResp.setError(
+            poweredOff
+              ? 'The machine is powered off. Turn it on, hold the Remote Start button for about 3 seconds, then try again.'
+              : 'The machine did not accept the command. Make sure it is on and hold the Remote Start button for about 3 seconds, then try again.',
+            DeviceErrorTypes.RESOURCE_CONSTRAINT_VIOLATION
+          );
         }
       }
     }
@@ -768,7 +803,7 @@ async function pushUpdatesForAllDevices() {
         const stickyComplete = stickyCycleComplete(cycleJustCompleted, s.runState, previousSticky);
         const previousOwnCount = data.devices[deviceId]?.ownCycleCount || 0;
         const ownCycleCount = (cycleJustCompleted && !previousSticky) ? previousOwnCount + 1 : previousOwnCount;
-        deviceState = [{ externalDeviceId: deviceId, states: buildStateArray(s, previousRunState, deviceId, statusChanged, data.timeZoneId, data.timeFormat, ownCycleCount, stickyComplete) }];
+        deviceState = [{ externalDeviceId: deviceId, states: buildStateArray(s, previousRunState, deviceId, statusChanged, effectiveTimeZone(data), data.timeFormat, ownCycleCount, stickyComplete) }];
 
         await updater.updateState(
           data.callbackUrls,
@@ -816,7 +851,7 @@ async function pushUpdatesForAllDevices() {
 
 // ─── OAuth login page ─────────────────────────────────────────────────────────
 
-function loginPage(sessionId, error) {
+function loginPage(sessionId, error, country) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -848,10 +883,13 @@ function loginPage(sessionId, error) {
     ${error ? `<div class="error">${error}</div>` : ''}
     <form method="POST" action="/authorize">
       <input type="hidden" name="s" value="${sessionId}">
+      <input type="hidden" name="tz" id="tz">
       <label>Personal Access Token</label><input type="text" name="pat" required autofocus>
-      <label>Country code</label><input type="text" name="country" value="IL" required>
+      <label>Country code</label><input type="text" name="country" value="${String(country || 'IL').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase()}" required>
       <button>Connect to SmartThings</button>
     </form>
+    <p style="font-size:12px;margin-top:14px">Cycle end times use this device's time zone.</p>
+    <script>try{document.getElementById('tz').value=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}</script>
   </div>
 </body>
 </html>`;
@@ -916,13 +954,13 @@ exports.handler = async (event, context) => {
         devices = await LG.listDevices(pat, clientId, country);
       } catch (e) {
         return { statusCode: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' },
-          body: loginPage(sid, `Couldn't connect to LG: ${e.message}`) };
+          body: loginPage(sid, `Couldn't connect to LG: ${e.message}`, country) };
       }
 
       const washer = (devices || []).find(d => LAUNDRY_TYPES.has(d.deviceInfo?.deviceType));
       if (!washer) {
         return { statusCode: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' },
-          body: loginPage(sid, 'No washer/dryer found on this LG account') };
+          body: loginPage(sid, 'No washer/dryer found on this LG account', country) };
       }
 
       const code = crypto.randomBytes(32).toString('hex');
@@ -931,22 +969,20 @@ exports.handler = async (event, context) => {
       // (location access, for per-user timezone) before completing the
       // original flow — /location-callback needs these to finish the redirect
       // back to SmartThings afterward.
-      await storeData(code, { pk: code, pat, clientId, countryCode: country, deviceId: washer.deviceId, origRedirectUri: redirectUri, origState: state });
+      const tzOk = validTimeZone(params.get('tz'));
+      await storeData(code, { pk: code, pat, clientId, countryCode: country, deviceId: washer.deviceId, origRedirectUri: redirectUri, origState: state, ...(tzOk ? { timeZoneId: tzOk } : {}) });
       if (sess) await deleteData('s:' + sid);
 
-      // Detour through a second, separate OAuth-In consent screen to get
-      // read access to the user's SmartThings location (for its timeZoneId,
-      // used to show cycle times in the user's own local time instead of a
-      // hardcoded one). Reusing `code` as this hop's own state value, since
-      // it's already a secure random token AND doubles as the lookup key
-      // for the record we just stored.
-      const locationAuthUrl = new URL('https://api.smartthings.com/oauth/authorize');
-      locationAuthUrl.searchParams.set('client_id', LOCATION_APP_CLIENT_ID);
-      locationAuthUrl.searchParams.set('scope', 'r:locations:*');
-      locationAuthUrl.searchParams.set('response_type', 'code');
-      locationAuthUrl.searchParams.set('redirect_uri', LOCATION_CALLBACK_URI);
-      locationAuthUrl.searchParams.set('state', code);
-      return { statusCode: 302, headers: { Location: locationAuthUrl.toString() }, body: '' };
+      // No second consent hop anymore: finish straight back to SmartThings.
+      // (Samsung is discontinuing the API_ONLY helper app that used to read
+      // the user's location time zone — time zone now comes from the browser.)
+      if (!redirectUri) {
+        return { statusCode: 400, headers: { 'Content-Type': 'text/html; charset=utf-8' }, body: 'Session expired, please try linking again from the SmartThings app.' };
+      }
+      const back = new URL(redirectUri);
+      back.searchParams.set('code', code);
+      back.searchParams.set('state', state);
+      return { statusCode: 302, headers: { Location: back.toString() }, body: '' };
     }
 
     if (path === '/location-callback' && method === 'GET') {

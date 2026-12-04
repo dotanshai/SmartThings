@@ -72,11 +72,14 @@ async function deleteData(key) {
 
 const LG_API_KEY = 'v6GFvkweNo7DK7yD3ylIZ9w52aKBU0eJ7wLXkSR3'; // thinqconnect's public client API key (const.API_KEY)
 
-// Country -> region domain prefix. Extend as needed; IL/EU countries use "eic".
-// (thinqconnect's country.py has the full table — this covers what you need now.)
+// Country -> region domain prefix. NOTE: this folder is an old early port; the
+// current, deployed connector is ../index.js. Table synced with it so Asia-Pacific
+// countries (kic) are not silently routed to the European server (eic).
 const REGION_BY_COUNTRY = {
   IL: 'eic', GB: 'eic', DE: 'eic', FR: 'eic', IT: 'eic', ES: 'eic', NL: 'eic',
   US: 'aic', CA: 'aic',
+  KR: 'kic', JP: 'kic', AU: 'kic', PH: 'kic', IN: 'kic', SG: 'kic', MY: 'kic',
+  TH: 'kic', VN: 'kic', ID: 'kic', TW: 'kic', HK: 'kic', NZ: 'kic',
 };
 
 function regionFor(countryCode) {
