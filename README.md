@@ -62,6 +62,12 @@ Install from the **Shai D. Shared Drivers** channel:
 | Oref Alert (Pikud HaOref) | [Invite link](https://invitations.smartthings.com/schemaApp/d65b4e00-1f64-4265-83e9-6e6ad4c1fd0c) | 2026-12-28 | [docs](schemas/oref-alert) |
 | PalGate | [Invite link](https://invitations.smartthings.com/schemaApp/59ea7b2a-b98e-43fe-91b9-f3640dac5f92) | 2026-12-28 | [code](schemas/palgate) |
 
+> ### ⚠️ LG ThinQ Laundry / Fridge setup — IMPORTANT
+> **In the login form, enter the country your LG ACCOUNT is registered in — NOT the country where the appliance is.**
+> Example: LG account registered in the US, washer located in Indonesia → type **US** (typing ID gives "Not allowed api call").
+> Not sure? Open the LG ThinQ app → Settings → check the country/region of your account.
+> Token (PAT): <https://connect-pat.lgthinq.com> (native LG account only, not Google/Facebook/Apple login).
+
 Invite links are renewed about every 30 days. If a link has expired, ask in the Facebook group.
 
 Secrets (client secrets, tokens, passwords, AWS account ID) are not included.

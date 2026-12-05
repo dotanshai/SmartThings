@@ -886,6 +886,7 @@ function loginPage(sessionId, error, country) {
       <input type="hidden" name="tz" id="tz">
       <label>Personal Access Token</label><input type="text" name="pat" required autofocus>
       <label>Country code</label><input type="text" name="country" value="${String(country || 'IL').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase()}" required>
+      <p style="font-size:13px;margin:6px 0 12px;padding:8px;border:2px solid #d32f2f;border-radius:6px;background:#fff3f3;color:#b00020"><b>&#9888; Enter the country your LG account is registered in &mdash; NOT where the appliance is.</b> Example: US account with an appliance in Indonesia &rarr; type US.</p>
       <button>Connect to SmartThings</button>
     </form>
     <p style="font-size:12px;margin-top:14px">Cycle end times use this device's time zone.</p>
