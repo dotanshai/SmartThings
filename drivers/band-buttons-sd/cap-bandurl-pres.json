@@ -1,0 +1,9 @@
+{
+  "dashboard": { "states": [ { "label": "{{url.value}}" } ], "actions": [] },
+  "detailView": [
+    { "label": "Tasker URL", "displayType": "state", "state": { "label": "{{url.value}}" } }
+  ],
+  "automation": { "conditions": [], "actions": [] },
+  "id": "perfectworld33337.bandurl",
+  "version": 1
+}

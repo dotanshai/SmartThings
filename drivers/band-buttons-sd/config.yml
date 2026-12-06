@@ -1,0 +1,7 @@
+name: 'Band Buttons SD'
+packageKey: 'band-buttons-sd'
+description: 'Virtual 6-button device triggered by HTTP from Tasker / phone (Xiaomi Band)'
+vendorSupportInformation: 'https://github.com/dotanshai/SmartThings'
+permissions:
+  lan: {}
+  discovery: {}
