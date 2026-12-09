@@ -1,0 +1,39 @@
+{
+  "type": "profile",
+  "dashboard": {
+    "states": [ { "component": "main", "capability": "switch", "version": 1, "group": "main", "values": [], "composite": true }, { "component": "main", "capability": "temperatureMeasurement", "version": 1, "group": "main", "values": [ { "label": " {{temperature.value}}\u00b0C" } ], "composite": true } ],
+    "actions": [ { "component": "main", "capability": "switch", "version": 1 } ]
+  },
+  "detailView": [
+    { "component": "main", "capability": "switch", "version": 1 },
+    { "component": "main", "capability": "thermostatHeatingSetpoint", "version": 1 },
+    { "component": "main", "capability": "temperatureMeasurement", "version": 1 },
+    { "component": "main", "capability": "thermostatMode", "version": 1 },
+    { "component": "main", "capability": "vehiclepatch55148.heaterTimer", "version": 1 },
+    { "component": "main", "capability": "vehiclepatch55148.heaterChildLock", "version": 1 },
+    { "component": "main", "capability": "vehiclepatch55148.heaterSound", "version": 1 },
+    { "component": "main", "capability": "vehiclepatch55148.heaterIndicator", "version": 1 },
+    { "component": "main", "capability": "refresh", "version": 1 }
+  ],
+  "automation": {
+    "conditions": [
+      { "component": "main", "capability": "switch", "version": 1 },
+      { "component": "main", "capability": "thermostatHeatingSetpoint", "version": 1 },
+      { "component": "main", "capability": "temperatureMeasurement", "version": 1 },
+      { "component": "main", "capability": "thermostatMode", "version": 1 },
+      { "component": "main", "capability": "vehiclepatch55148.heaterTimer", "version": 1 },
+      { "component": "main", "capability": "vehiclepatch55148.heaterChildLock", "version": 1 },
+      { "component": "main", "capability": "vehiclepatch55148.heaterSound", "version": 1 },
+      { "component": "main", "capability": "vehiclepatch55148.heaterIndicator", "version": 1 }
+    ],
+    "actions": [
+      { "component": "main", "capability": "switch", "version": 1 },
+      { "component": "main", "capability": "thermostatHeatingSetpoint", "version": 1 },
+      { "component": "main", "capability": "thermostatMode", "version": 1 },
+      { "component": "main", "capability": "vehiclepatch55148.heaterTimer", "version": 1 },
+      { "component": "main", "capability": "vehiclepatch55148.heaterChildLock", "version": 1 },
+      { "component": "main", "capability": "vehiclepatch55148.heaterSound", "version": 1 },
+      { "component": "main", "capability": "vehiclepatch55148.heaterIndicator", "version": 1 }
+    ]
+  }
+}

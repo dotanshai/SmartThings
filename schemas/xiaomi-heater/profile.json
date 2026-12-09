@@ -1,0 +1,21 @@
+{
+  "name": "Xiaomi Heater",
+  "components": [
+    {
+      "id": "main",
+      "capabilities": [
+        { "id": "switch", "version": 1 },
+        { "id": "thermostatMode", "version": 1 },
+        { "id": "thermostatHeatingSetpoint", "version": 1 },
+        { "id": "temperatureMeasurement", "version": 1 },
+        { "id": "vehiclepatch55148.heaterTimer", "version": 1 },
+        { "id": "vehiclepatch55148.heaterChildLock", "version": 1 },
+        { "id": "vehiclepatch55148.heaterSound", "version": 1 },
+        { "id": "vehiclepatch55148.heaterIndicator", "version": 1 },
+        { "id": "refresh", "version": 1 }
+      ],
+      "categories": [ { "name": "Thermostat" } ]
+    }
+  ],
+  "metadata": { "ocfDeviceType": "oic.d.thermostat", "vid": "b7364f31-c43d-3607-a497-fb371b9d283e", "mnmn": "SmartThingsCommunity" }
+}

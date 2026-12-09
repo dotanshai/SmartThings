@@ -61,6 +61,7 @@ Install from the **Shai D. Shared Drivers** channel:
 | Electra AC | [Invite link](https://invitations.smartthings.com/schemaApp/e31442ac-699e-4312-af7f-aaa1e7e4f8c7) | 2026-12-28 | [code](schemas/electra-ac) |
 | Oref Alert (Pikud HaOref) | [Invite link](https://invitations.smartthings.com/schemaApp/d65b4e00-1f64-4265-83e9-6e6ad4c1fd0c) | 2026-12-28 | [docs](schemas/oref-alert) |
 | PalGate | [Invite link](https://invitations.smartthings.com/schemaApp/59ea7b2a-b98e-43fe-91b9-f3640dac5f92) | 2026-12-28 | [code](schemas/palgate) |
+| Xiaomi Heater | [Invite link](https://invitations.smartthings.com/schemaApp/f0d6dce5-5a29-43e0-bde4-93a7b9791555) | 2027-01-07 | [code](schemas/xiaomi-heater) |
 
 > ### ⚠️ LG ThinQ Laundry / Fridge setup — IMPORTANT
 > **In the login form, enter the country your LG ACCOUNT is registered in — NOT the country where the appliance is.**
