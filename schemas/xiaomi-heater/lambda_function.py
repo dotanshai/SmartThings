@@ -625,6 +625,8 @@ def lambda_handler(event, context):
     try:
         if "requestContext" in event and "http" in event.get("requestContext", {}):
             return oauth(event)
+        if event.get("source") == "aws.events" and any("rule/XiaomiHeaterSync" in r for r in event.get("resources") or []):
+            return admin({"admin": "sync", "secret": SECRET})
         if "admin" in event:
             return admin(event)
         return schema(event)
