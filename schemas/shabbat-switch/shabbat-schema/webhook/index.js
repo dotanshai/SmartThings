@@ -18,6 +18,7 @@ const DEVICE_PROFILE_ID = process.env.DEVICE_PROFILE_ID;
 const CAP_LOCATION = process.env.CAP_LOCATION_ID;
 const CAP_CANDLE = process.env.CAP_CANDLE_ID;
 const CAP_HAVDALAH = process.env.CAP_HAVDALAH_ID;
+const CAP_FRIDGE = process.env.CAP_FRIDGE_ID;
 const CAP_CANDLE_OFFSET = process.env.CAP_CANDLE_OFFSET_ID;
 const CAP_HAVDALAH_OFFSET = process.env.CAP_HAVDALAH_OFFSET_ID;
 const CAP_LANGUAGE = process.env.CAP_LANGUAGE_ID;
@@ -41,7 +42,37 @@ async function refreshOauthInToken(refreshToken) {
   return res.json();
 }
 
-async function setFridgeSabbathMode(fridgeDeviceId, accessToken, command) {
+async function getOauthInAccessToken(record) {
+  if (record.oauthInAccessToken && record.oauthInExpiresAt && Date.now() < record.oauthInExpiresAt - 120000) {
+    return record.oauthInAccessToken;
+  }
+  try {
+    const refreshed = await refreshOauthInToken(record.oauthInRefreshToken);
+    await ddb.send(new UpdateCommand({
+      TableName: TABLE,
+      Key: { accessToken: record.accessToken },
+      UpdateExpression: 'SET oauthInAccessToken = :a, oauthInRefreshToken = :r, oauthInExpiresAt = :e',
+      ExpressionAttributeValues: { ':a': refreshed.access_token, ':r': refreshed.refresh_token, ':e': Date.now() + (refreshed.expires_in || 600) * 1000 },
+    }));
+    return refreshed.access_token;
+  } catch (err) {
+    for (let i = 0; i < 4; i++) {
+      await new Promise(r => setTimeout(r, 1000));
+      const cur = await ddb.send(new UpdateCommand({
+        TableName: TABLE,
+        Key: { accessToken: record.accessToken },
+        UpdateExpression: 'SET oauthInCheckedAt = :t',
+        ExpressionAttributeValues: { ':t': Date.now() },
+        ReturnValues: 'ALL_NEW',
+      }));
+      const item = cur.Attributes || {};
+      if (item.oauthInRefreshToken && item.oauthInRefreshToken !== record.oauthInRefreshToken && item.oauthInAccessToken) {
+        return item.oauthInAccessToken;
+      }
+    }
+    throw err;
+  }
+}async function setFridgeSabbathMode(fridgeDeviceId, accessToken, command) {
   const res = await fetch(`https://api.smartthings.com/v1/devices/${fridgeDeviceId}/commands`, {
     method: 'POST',
     headers: {
@@ -58,20 +89,36 @@ async function setFridgeSabbathMode(fridgeDeviceId, accessToken, command) {
 // If this install has a connected fridge, mirrors the switch command to it.
 // Best-effort: failures are logged but never thrown, so a fridge problem
 // never breaks the switch command itself.
+// Pushes the fridge status tile as its OWN proactive update, never bundled
+// with the switch state - a device still on an older profile (without the
+// fridge capability) can reject it without affecting the switch.
+async function pushFridgeTile(record, status) {
+  if (!CAP_FRIDGE) return;
+  try {
+    const { StateUpdateRequest: SUR } = require('st-schema');
+    const { GetCommand: Get, UpdateCommand: Upd } = require('@aws-sdk/lib-dynamodb');
+    await ddb.send(new Upd({ TableName: TABLE, Key: { accessToken: record.accessToken }, UpdateExpression: 'SET fridgeStatus = :f', ExpressionAttributeValues: { ':f': status } }));
+    const fresh = (await ddb.send(new Get({ TableName: TABLE, Key: { accessToken: record.accessToken } }))).Item || record;
+    if (!fresh.callbackUrls || !fresh.callbackAuthentication) return;
+    const updater = new SUR(process.env.SCHEMA_CLIENT_ID, process.env.SCHEMA_CLIENT_SECRET);
+    await updater.updateState(fresh.callbackUrls, fresh.callbackAuthentication,
+      [{ externalDeviceId: fresh.externalDeviceId, states: [{ component: 'main', capability: CAP_FRIDGE, attribute: 'fridgeStatus', value: status }] }],
+      async (refreshedAuth) => {
+        await ddb.send(new Upd({ TableName: TABLE, Key: { accessToken: record.accessToken }, UpdateExpression: 'SET callbackAuthentication = :a', ExpressionAttributeValues: { ':a': refreshedAuth } }));
+      });
+    console.log(`Fridge tile ${fresh.externalDeviceId}: ${status}`);
+  } catch (err) {
+    console.warn(`Fridge tile push failed (${record.externalDeviceId}): ${err.message}`);
+  }
+}
 async function syncFridgeWithSwitch(record, command) {
   if (!record.fridgeDeviceId || !record.oauthInRefreshToken) return;
   try {
-    const refreshed = await refreshOauthInToken(record.oauthInRefreshToken);
-    await ddb.send(new UpdateCommand({
-      TableName: TABLE,
-      Key: { accessToken: record.accessToken },
-      UpdateExpression: 'SET oauthInAccessToken = :a, oauthInRefreshToken = :r',
-      ExpressionAttributeValues: { ':a': refreshed.access_token, ':r': refreshed.refresh_token },
-    }));
+    const refreshed = { access_token: await getOauthInAccessToken(record) };
     await setFridgeSabbathMode(record.fridgeDeviceId, refreshed.access_token, command);
-    console.log(`Fridge ${record.fridgeDeviceId} sabbathMode set to ${command} (manual switch command)`);
+    console.log(`Fridge ${record.fridgeDeviceId} sabbathMode command ${command} accepted (manual switch command, not verified)`); await pushFridgeTile(record, command);
   } catch (err) {
-    console.error(`Fridge sabbathMode command failed for ${record.fridgeDeviceId}: ${err.message}`);
+    console.error(`Fridge sabbathMode command failed for ${record.fridgeDeviceId}: ${err.message}`); await pushFridgeTile(record, 'failed');
   }
 }
 
@@ -233,7 +280,7 @@ async function buildInfoStates(record) {
     const fmt8 = (d) => d.toISOString().slice(0, 10);
 
     const url = `https://www.hebcal.com/hebcal?v=1&cfg=json&maj=on&min=off&mod=off&nx=off&mf=off&s=on` +
-      `&c=on&geo=pos&latitude=${record.latitude}&longitude=${record.longitude}&tzid=${encodeURIComponent(tz)}` +
+      `&c=on&geo=pos&latitude=${record.latitude}&longitude=${record.longitude}&tzid=${encodeURIComponent(tz)}&i=${tz === 'Asia/Jerusalem' ? 'on' : 'off'}` +
       `&b=${CANDLE_BASE_OFFSET_MIN}&m=${HAVDALAH_BASE_OFFSET_MIN}&start=${fmt8(start)}&end=${fmt8(end)}&leyning=off`;
     const res = await fetch(url);
     if (!res.ok) return [];

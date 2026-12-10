@@ -86,15 +86,41 @@ function extractLocale(state) {
   return localeField || 'en-US';
 }
 
+// The SmartThings in-app browser sometimes sends the same page request
+// twice (or three times) within a second or two. Every step of this flow is
+// single-use (OAuth codes, pending records), so a duplicate used to fail and
+// its error page replaced the good one. This wrapper makes each step
+// idempotent: the first request does the work and stores its response; any
+// duplicate within 10 minutes waits for that result and replays it.
+async function idempotent(key, fn) {
+  const k = `idem:${key}`;
+  const exp = Math.floor(Date.now() / 1000) + 600;
+  try {
+    await ddb.send(new PutCommand({ TableName: CODES_TABLE, Item: { code: k, kind: 'idem', state: 'pending', expiresAt: exp }, ConditionExpression: 'attribute_not_exists(code)' }));
+  } catch (err) {
+    if (err.name !== 'ConditionalCheckFailedException') return fn();
+    for (let i = 0; i < 40; i++) {
+      const { Item } = await ddb.send(new GetCommand({ TableName: CODES_TABLE, Key: { code: k } }));
+      if (Item && Item.state === 'done') { console.log(`Duplicate request ${key.slice(0, 20)} - replaying stored response`); return Item.response; }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    console.warn(`Duplicate request ${key.slice(0, 20)} - original still running after 10s, processing anyway`);
+    return fn();
+  }
+  const res = await fn(); if (res && typeof res.body === 'string' && res.body.includes('#b00020')) { try { await ddb.send(new DeleteCommand({ TableName: CODES_TABLE, Key: { code: k } })); } catch (e) {} return res; }
+  try { await ddb.send(new PutCommand({ TableName: CODES_TABLE, Item: { code: k, kind: 'idem', state: 'done', response: res, expiresAt: exp } })); } catch (err) { console.warn(`idempotent store failed: ${err.message}`); }
+  return res;
+}
 exports.handler = async (event) => {
   const method = event.requestContext.http.method;
   const path = event.rawPath;
   console.log(`${method} ${path} isBase64Encoded=${event.isBase64Encoded} contentType=${event.headers && event.headers['content-type']}`);
 
   if (method === 'GET' && path.endsWith('/authorize')) return renderOffsetForm(event);
-  if (method === 'POST' && path.endsWith('/authorize')) return handleAuthorizePost(event);
+  if (method === 'POST' && path.endsWith('/authorize') && (event.queryStringParameters || {}).test === '1') return handleFridgeTest(event);
+  if (method === 'POST' && path.endsWith('/authorize')) return idempotent('post:' + crypto.createHash('sha256').update(event.body || '').digest('hex'), () => handleAuthorizePost(event));
   if (method === 'POST' && path.endsWith('/token')) return handleToken(event);
-  if (method === 'GET' && path.endsWith('/oauth-in-callback')) return handleOAuthInCallback(event);
+  if (method === 'GET' && path.endsWith('/oauth-in-callback')) return idempotent('cb:' + ((event.queryStringParameters || {}).code || crypto.randomUUID()), () => handleOAuthInCallback(event));
   console.warn(`No route matched for ${method} ${path}`);
   return { statusCode: 404, body: 'Not found' };
 };
@@ -166,6 +192,22 @@ async function fetchSabbathCapableDevices(accessToken, locationId) {
           console.log(`Excluding ${d.deviceId} (${d.label}) - categories [${categories.join(', ')}] not fridge/freezer`);
           return null;
         }
+        try {
+          const capRes = await fetch(`https://api.smartthings.com/v1/devices/${d.deviceId}/components/main/capabilities/samsungce.sabbathMode/status`, {
+            headers: { Authorization: `Bearer ${accessToken}` },
+          });
+          if (capRes.ok) {
+            const cap = await capRes.json();
+            const actions = cap.supportedActions && cap.supportedActions.value;
+            const status = cap.status && cap.status.value;
+            if (actions == null && status == null) {
+              console.log(`Excluding ${d.deviceId} (${d.label}) - sabbathMode not populated (firmware does not support it)`);
+              return null;
+            }
+          }
+        } catch (err) {
+          console.error(`sabbathMode status check failed for ${d.deviceId}: ${err.message} - keeping device`);
+        }
         return d;
       } catch (err) {
         console.error(`Device detail fetch failed for ${d.deviceId}: ${err.message}`);
@@ -192,7 +234,7 @@ async function fetchUpcomingShabbatWindow(latitude, longitude, tzid, candleExtra
   const fmt8 = (d) => d.toISOString().slice(0, 10);
 
   const url = `https://www.hebcal.com/hebcal?v=1&cfg=json&maj=on&min=off&mod=off&nx=off&mf=off&s=on` +
-    `&c=on&geo=pos&latitude=${latitude}&longitude=${longitude}&tzid=${encodeURIComponent(tzid)}` +
+    `&c=on&geo=pos&latitude=${latitude}&longitude=${longitude}&tzid=${encodeURIComponent(tzid)}&i=${tzid === 'Asia/Jerusalem' ? 'on' : 'off'}` +
     `&b=${CANDLE_BASE_OFFSET_MIN}&m=${HAVDALAH_BASE_OFFSET_MIN}&start=${fmt8(start)}&end=${fmt8(end)}&leyning=off`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Hebcal returned ${res.status}`);
@@ -230,12 +272,12 @@ async function fetchUpcomingShabbatWindow(latitude, longitude, tzid, candleExtra
 }
 
 // ---- Step 0: offset entry form ----
-function renderOffsetForm(event) {
+function renderOffsetForm(event, opts = {}) {
   const qs = event.queryStringParameters || {};
-  const { client_id, redirect_uri, state } = qs;
+  const { client_id, redirect_uri, state } = Object.assign({}, qs, opts.fields || {});
   if (!redirect_uri) return { statusCode: 400, body: 'Missing redirect_uri' };
 
-  const lang = detectLanguage(event);
+  const lang = opts.lang || detectLanguage(event);
   const t = lang === 'he' ? {
     title: 'הגדרות מתג שבת',
     intro: 'אפשר לכוון את המתג להידלק כמה דקות לפני הדלקת הנרות, ולהיכבות כמה דקות אחרי הבדלה.',
@@ -260,11 +302,19 @@ function renderOffsetForm(event) {
 
   const html = htmlPage(t.title, `
     <p>${t.intro}</p>
-    <form method="POST" action="">
+    ${opts.error ? '<p style="color:#b00020;font-weight:bold;">' + escapeHtml(opts.error) + '</p>' : ''}
+    <form method="POST" action="" accept-charset="UTF-8">
       <input type="hidden" name="step" value="offsets">
       <input type="hidden" name="client_id" value="${escapeHtml(client_id || '')}">
       <input type="hidden" name="redirect_uri" value="${escapeHtml(redirect_uri)}">
       <input type="hidden" name="state" value="${escapeHtml(state || '')}">
+
+      <label for="city">${lang === 'he' ? '\u05E2\u05D9\u05E8 \u05DE\u05D2\u05D5\u05E8\u05D9\u05DD' : 'City'}</label>
+      <input type="text" id="city" name="city" value="${escapeHtml((opts.fields || {}).city || '')}" style="width:100%;padding:8px;font-size:16px;margin-top:6px;box-sizing:border-box;">
+      <p class="hint">${lang === 'he' ? '\u05E9\u05DD \u05D4\u05E2\u05D9\u05E8 \u05D1\u05DC\u05D1\u05D3, \u05D1\u05E2\u05D1\u05E8\u05D9\u05EA \u05D0\u05D5 \u05D1\u05D0\u05E0\u05D2\u05DC\u05D9\u05EA (\u05DC\u05D7\u05D9\u05E9\u05D5\u05D1 \u05D6\u05DE\u05E0\u05D9 \u05E9\u05D1\u05EA)' : 'City name only, in Hebrew or English (used to calculate Shabbat times)'}</p>
+
+      <label style="display:block;font-weight:normal;margin-top:16px;"><input type="checkbox" name="hasFridge" value="on"> ${lang === 'he' ? '\u05D9\u05E9 \u05DC\u05D9 \u05DE\u05E7\u05E8\u05E8 \u05E1\u05DE\u05E1\u05D5\u05E0\u05D2 \u05E2\u05DD \u05DE\u05E6\u05D1 \u05E9\u05D1\u05EA \u05D5\u05D0\u05E0\u05D9 \u05E8\u05D5\u05E6\u05D4 \u05DC\u05D7\u05D1\u05E8 \u05D0\u05D5\u05EA\u05D5' : 'I have a Samsung fridge with Sabbath mode and want to connect it'}</label>
+      <p class="hint">${lang === 'he' ? '\u05DC\u05E1\u05DE\u05DF \u05E8\u05E7 \u05D0\u05DD \u05D9\u05E9 \u05DC\u05DB\u05DD. \u05D0\u05D6 \u05D4\u05DE\u05D9\u05E7\u05D5\u05DD \u05D9\u05D9\u05DC\u05E7\u05D7 \u05D0\u05D5\u05D8\u05D5\u05DE\u05D8\u05D9\u05EA \u05DE-SmartThings \u05D5\u05D4\u05E2\u05D9\u05E8 \u05E9\u05DC\u05DE\u05E2\u05DC\u05D4 \u05DC\u05D0 \u05EA\u05E9\u05DE\u05E9.' : 'Tick only if you do. Your location is then read from SmartThings automatically and the city above is ignored.'}</p>
 
       <label for="displayLang">${t.langLabel}</label>
       <select id="displayLang" name="displayLang" style="width:100%;padding:8px;font-size:16px;margin-top:6px;box-sizing:border-box;">
@@ -274,11 +324,11 @@ function renderOffsetForm(event) {
       <p class="hint">${t.langHint}</p>
 
       <label for="candleOffset">${t.candleLabel}</label>
-      <input type="number" id="candleOffset" name="candleOffset" value="0" step="1">
+      <input type="number" id="candleOffset" name="candleOffset" value="${escapeHtml((opts.fields || {}).candleOffset || '0')}" step="1">
       <p class="hint">${t.candleHint}</p>
 
       <label for="havdalahOffset">${t.havdalahLabel}</label>
-      <input type="number" id="havdalahOffset" name="havdalahOffset" value="0" step="1">
+      <input type="number" id="havdalahOffset" name="havdalahOffset" value="${escapeHtml((opts.fields || {}).havdalahOffset || '0')}" step="1">
       <p class="hint">${t.havdalahHint}</p>
 
       <button type="submit">${t.button}</button>
@@ -311,6 +361,7 @@ async function handleOffsetsSubmit(form) {
 
   if (!redirect_uri) return { statusCode: 400, body: 'Missing redirect_uri' };
 
+  if (form.get('hasFridge') !== 'on') return handleCitySubmit(form);
   const pending = crypto.randomUUID();
   await ddb.send(new PutCommand({
     TableName: CODES_TABLE,
@@ -341,15 +392,67 @@ async function handleOffsetsSubmit(form) {
 // ---- Step 2: SmartThings' own OAuth server sends the user back here.
 // Resolve the location, preview this week's real times, and show a
 // confirmation screen instead of finishing immediately. ----
+// ---- Fridge test (from the fridge-picker page, no SmartThings app needed).
+// Reads current sabbathMode, switches it, waits, reads it back, then restores
+// the original state. Uses the fresh OAuth-In access token from the pending
+// install record (no refresh -> no token-rotation race).
+async function handleFridgeTest(event) {
+  const json = (code, obj) => ({ statusCode: code, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify(obj) });
+  try {
+    const raw = event.isBase64Encoded ? Buffer.from(event.body || '', 'base64').toString('utf-8') : (event.body || '');
+    const { pendingId, deviceId } = JSON.parse(raw || '{}');
+    if (!pendingId || !deviceId) return json(400, { ok: false, error: 'missing' });
+    const { Item: p } = await ddb.send(new GetCommand({ TableName: CODES_TABLE, Key: { code: pendingId } }));
+    if (!p || p.kind !== 'fridge-pending' || (p.expiresAt && p.expiresAt < Math.floor(Date.now() / 1000))) return json(400, { ok: false, error: 'expired' });
+    const h = { Authorization: `Bearer ${p.oauthInAccessToken}` };
+    const id = encodeURIComponent(deviceId);
+    const readStatus = async () => {
+      const r = await fetch(`https://api.smartthings.com/v1/devices/${id}/components/main/capabilities/samsungce.sabbathMode/status`, { headers: h });
+      if (!r.ok) return null;
+      const d = await r.json();
+      return d.status && d.status.value;
+    };
+    const send = (command) => fetch(`https://api.smartthings.com/v1/devices/${id}/commands`, {
+      method: 'POST',
+      headers: { ...h, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ commands: [{ component: 'main', capability: 'samsungce.sabbathMode', command }] }),
+    });
+    const before = await readStatus();
+    const target = before === 'on' ? 'off' : 'on';
+    const res = await send(target);
+    if (!res.ok) {
+      console.log(`Fridge test ${deviceId}: command rejected HTTP ${res.status}`);
+      return json(200, { ok: false, reason: `rejected ${res.status}` });
+    }
+    await new Promise((r) => setTimeout(r, 12000));
+    const after = await readStatus();
+    const ok = after === target;
+    await send(before === 'on' ? 'on' : 'off');
+    console.log(`Fridge test ${deviceId}: before=${before} sent=${target} after=${after} ok=${ok}`);
+    return json(200, { ok, before, after });
+  } catch (err) {
+    console.error(`Fridge test error: ${err.message}`);
+    return json(500, { ok: false, error: err.message });
+  }
+}
 async function handleOAuthInCallback(event) {
   const qs = event.queryStringParameters || {};
   const { code, state: pendingId } = qs;
+  if (qs.error) {
+    console.error(`OAuth-In returned error: ${qs.error} - ${qs.error_description || ''}`);
+    const full = qs.error === 'max_installs_exceeded';
+    const html = htmlPage(full ? 'Temporarily full / ההתקנה מלאה זמנית' : 'Authorization error / שגיאת הרשאה',
+      full
+        ? `<p>ההתקנה מלאה זמנית בגלל מגבלה של SmartThings. נסו שוב מאוחר יותר, או פנו אליי (dotan_shai בפורום SmartThings / קבוצת הפייסבוק).</p><p>Installation is temporarily full due to a SmartThings limit. Please try again later, or contact me (dotan_shai on the SmartThings forum).</p><p>Tip: you can install without the fridge - go back, leave the fridge box unticked and enter your city instead. / \u05D0\u05E4\u05E9\u05E8 \u05DC\u05D4\u05EA\u05E7\u05D9\u05DF \u05D1\u05DC\u05D9 \u05D4\u05DE\u05E7\u05E8\u05E8: \u05D7\u05D6\u05E8\u05D5 \u05D0\u05D7\u05D5\u05E8\u05D4, \u05D4\u05E9\u05D0\u05D9\u05E8\u05D5 \u05D0\u05EA \u05EA\u05D9\u05D1\u05EA \u05D4\u05DE\u05E7\u05E8\u05E8 \u05DC\u05D0 \u05DE\u05E1\u05D5\u05DE\u05E0\u05EA \u05D5\u05D4\u05D6\u05D9\u05E0\u05D5 \u05E2\u05D9\u05E8.</p>`
+        : `<p>SmartThings returned an error: ${escapeHtml(qs.error)}. Please reopen the install link and try again.</p><p>SmartThings החזיר שגיאה. יש לפתוח שוב את קישור ההתקנה ולנסות שוב.</p>`, 'he');
+    return { statusCode: 400, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }, body: html };
+  }
 
   const { Item: pending } = await ddb.send(new GetCommand({ TableName: CODES_TABLE, Key: { code: pendingId } }));
   if (!pending) return { statusCode: 400, body: 'Unknown or expired authorization' };
 
   const basicAuth = Buffer.from(`${process.env.OAUTH_IN_CLIENT_ID}:${process.env.OAUTH_IN_CLIENT_SECRET}`).toString('base64');
-  const tokenRes = await fetch('https://auth-global.api.smartthings.com/oauth/token', {
+  const tokenRes = await fetch('https://api.smartthings.com/oauth/token', {
     method: 'POST',
     headers: { Authorization: `Basic ${basicAuth}`, 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -358,7 +461,7 @@ async function handleOAuthInCallback(event) {
       redirect_uri: process.env.OAUTH_IN_REDIRECT_URI,
     }),
   });
-  if (!tokenRes.ok) return { statusCode: 400, body: `ST token exchange failed: ${await tokenRes.text()}` };
+  if (!tokenRes.ok) { const errBody = await tokenRes.text(); console.error(`OAuth-In token exchange FAILED HTTP ${tokenRes.status}: ${errBody}`); return { statusCode: 400, body: `ST token exchange failed: ${errBody}` }; }
   const stTokens = await tokenRes.json();
 
   let latitude, longitude, timeZoneId, resolvedLocationId;
@@ -417,6 +520,7 @@ async function handleOAuthInCallback(event) {
       // of only being used transiently.
       oauthInAccessToken: stTokens.access_token,
       oauthInRefreshToken: stTokens.refresh_token,
+      oauthInInstalledAppId: stTokens.installed_app_id || null,
       expiresAt: Math.floor(Date.now() / 1000) + 600,
     },
   }));
@@ -437,11 +541,41 @@ async function handleOAuthInCallback(event) {
     button: 'Continue',
   };
 
+  const tt = lang === 'he' ? {
+    test: 'בדיקה',
+    testing: 'בודק... (כ-15 שניות)',
+    ok: '✓ המקרר נכנס למצב שבת - נתמך',
+    fail: '✗ המקרר לא הגיב למצב שבת',
+    expired: 'פג תוקף הדף - יש לפתוח מחדש את קישור ההתקנה',
+    err: 'שגיאה בבדיקה, נסה שוב',
+  } : {
+    test: 'Test',
+    testing: 'Testing... (about 15 seconds)',
+    ok: '✓ Fridge entered Sabbath mode - supported',
+    fail: '✗ Fridge did not respond to Sabbath mode',
+    expired: 'This page expired - please reopen the install link',
+    err: 'Test failed, please try again',
+  };
+
   const options = fridgeDevices.map((d) => `
       <label style="display:block; font-weight:normal; margin:8px 0;">
         <input type="radio" name="fridgeDeviceId" value="${escapeHtml(d.deviceId)}">
         ${escapeHtml(d.label)}
-      </label>`).join('');
+        <button type="button" style="width:auto; padding:2px 12px; margin-inline-start:8px;" onclick="testFridge('${escapeHtml(d.deviceId)}', this)">${tt.test}</button>
+        <span id="r-${escapeHtml(d.deviceId)}" class="hint" style="display:block;"></span>
+      </label>`).join('') + `
+    <script>
+      async function testFridge(id, btn) {
+        var out = document.getElementById('r-' + id);
+        btn.disabled = true; out.textContent = '${tt.testing}';
+        try {
+          var r = await fetch('/authorize?test=1', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pendingId: '${fridgePendingId}', deviceId: id }) });
+          var j = await r.json();
+          out.textContent = j.ok ? '${tt.ok}' : (j.error === 'expired' ? '${tt.expired}' : '${tt.fail}');
+        } catch (e) { out.textContent = '${tt.err}'; }
+        btn.disabled = false;
+      }
+    </script>`;
 
   const html = htmlPage(t.title, `
     <p>${t.intro}</p>
@@ -477,6 +611,21 @@ async function handleFridgeSubmit(form) {
     fridgeLabel = match ? match.label : null;
   }
 
+  // No fridge chosen -> this user never needs the OAuth-In (lookup) install
+  // again after setup. SmartThings caps that app at 20 installs, so free the
+  // slot right away and don't keep the now-unused tokens.
+  let keepOauthIn = true;
+  if (!fridgeDeviceId && pending.oauthInInstalledAppId && pending.oauthInAccessToken) {
+    try {
+      const del = await fetch(`https://api.smartthings.com/v1/installedapps/${pending.oauthInInstalledAppId}`, {
+        method: 'DELETE', headers: { Authorization: `Bearer ${pending.oauthInAccessToken}` },
+      });
+      console.log(`No fridge - freed lookup install ${pending.oauthInInstalledAppId}: HTTP ${del.status}`);
+      if (del.ok) keepOauthIn = false;
+    } catch (err) {
+      console.warn(`Freeing lookup install failed: ${err.message}`);
+    }
+  }
   let preview;
   try {
     preview = await fetchUpcomingShabbatWindow(latitude, longitude, timeZoneId, candleOffsetMin, havdalahOffsetMin);
@@ -499,8 +648,8 @@ async function handleFridgeSubmit(form) {
       candleOffsetMin, havdalahOffsetMin,
       locale: pending.locale,
       fridgeDeviceId, fridgeLabel,
-      oauthInAccessToken: pending.oauthInAccessToken,
-      oauthInRefreshToken: pending.oauthInRefreshToken,
+      oauthInAccessToken: keepOauthIn ? pending.oauthInAccessToken : null,
+      oauthInRefreshToken: keepOauthIn ? pending.oauthInRefreshToken : null,
       expiresAt: Math.floor(Date.now() / 1000) + 600,
     },
   }));
@@ -587,7 +736,7 @@ async function handleToken(event) {
   const isForm = (event.headers['content-type'] || '').includes('application/x-www-form-urlencoded');
   const params = isForm ? new URLSearchParams(rawBody) : JSON.parse(rawBody || '{}');
   const grantType = params.get ? params.get('grant_type') : params.grant_type;
-  console.log(`Token request: grantType=${grantType} rawBody=${rawBody}`);
+  console.log(`Token request: grantType=${grantType}`);
 
   if (grantType === 'authorization_code') {
     const code = params.get ? params.get('code') : params.code;
@@ -690,6 +839,125 @@ async function handleToken(event) {
   return jsonResponse(400, { error: 'unsupported_grant_type' });
 }
 
+// ---- No-fridge install path: the user types their city, so this path never
+// touches the SmartThings OAuth-In app (its install limit / paid API plan).
+async function searchCity(name, lang) {
+  const first = await searchCityOnce(name, lang); console.log('City search lang=' + lang + ' q=' + JSON.stringify(name) + ' codes=' + Array.from(String(name)).map(ch => ch.charCodeAt(0).toString(16)).join(',') + ' n=' + first.length);
+  if (first.length) return first;
+  return searchCityOnce(name, lang === 'he' ? 'en' : 'he');
+}
+async function searchCityOnce(name, lang) {
+  const query = String(name || '').split(',')[0].trim();
+  if (query.length < 2) return [];
+  try {
+    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=${lang}&format=json`;
+    const res = await fetch(url);
+    if (!res.ok) { console.error(`City search failed: HTTP ${res.status}`); return []; }
+    const data = await res.json();
+    const seen = new Set();
+    const out = [];
+    for (const r of data.results || []) {
+      if (typeof r.latitude !== 'number' || typeof r.longitude !== 'number' || !r.timezone) continue;
+      const label = [r.name, r.admin1, r.country].filter(Boolean).join(', ');
+      if (seen.has(label)) continue;
+      seen.add(label);
+      out.push({ latitude: r.latitude, longitude: r.longitude, timezone: r.timezone, label });
+    }
+    return out;
+  } catch (err) {
+    console.error(`City search error: ${err.message}`);
+    return [];
+  }
+}
+
+function cityFields(form) {
+  return {
+    client_id: form.get('client_id') || '',
+    redirect_uri: form.get('redirect_uri') || '',
+    state: form.get('state') || '',
+    candleOffset: form.get('candleOffset') || '0',
+    havdalahOffset: form.get('havdalahOffset') || '0',
+    displayLang: form.get('displayLang') || 'he-IL',
+    city: (form.get('city') || '').trim(),
+  };
+}
+
+function renderCityChooser(fields, results, lang) {
+  const t = lang === 'he'
+    ? { title: '\u05D1\u05D7\u05E8\u05D5 \u05D0\u05EA \u05D4\u05E2\u05D9\u05E8', intro: '\u05E0\u05DE\u05E6\u05D0\u05D5 \u05DB\u05DE\u05D4 \u05DE\u05E7\u05D5\u05DE\u05D5\u05EA. \u05D1\u05D7\u05E8\u05D5 \u05D0\u05EA \u05D4\u05E0\u05DB\u05D5\u05DF:', button: '\u05D4\u05DE\u05E9\u05DA' }
+    : { title: 'Choose your city', intro: 'Several places matched. Pick yours:', button: 'Continue' };
+  const hidden = (n, v) => `<input type="hidden" name="${n}" value="${escapeHtml(v)}">`;
+  const options = results.map((r, i) => `
+      <label style="display:block;font-weight:normal;margin:8px 0;">
+        <input type="radio" name="cityPick" value="${escapeHtml(JSON.stringify(r))}"${i === 0 ? ' checked' : ''}>
+        ${escapeHtml(r.label)}
+      </label>`).join('');
+  const html = htmlPage(t.title, `
+    <p>${t.intro}</p>
+    <form method="POST" action="/authorize">
+      ${hidden('step', 'offsets')}${hidden('client_id', fields.client_id)}${hidden('redirect_uri', fields.redirect_uri)}${hidden('state', fields.state)}${hidden('candleOffset', fields.candleOffset)}${hidden('havdalahOffset', fields.havdalahOffset)}${hidden('displayLang', fields.displayLang)}${hidden('city', fields.city)}
+      ${options}
+      <button type="submit">${t.button}</button>
+    </form>`, lang);
+  return { statusCode: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' }, body: html };
+}
+
+async function handleCitySubmit(form) {
+  const fields = cityFields(form);
+  const locale = fields.displayLang;
+  const lang = locale.startsWith('en') ? 'en' : 'he';
+  if (!fields.redirect_uri) return { statusCode: 400, body: 'Missing redirect_uri' };
+  const dummyEvent = { headers: {}, queryStringParameters: {} };
+  const fail = (he, en) => renderOffsetForm(dummyEvent, { fields, lang, error: lang === 'he' ? he : en });
+
+  let place = null;
+  const pickRaw = form.get('cityPick');
+  if (pickRaw) {
+    try { place = JSON.parse(pickRaw); } catch (e) { place = null; }
+    if (place) {
+      try {
+        if (typeof place.latitude !== 'number' || typeof place.longitude !== 'number' || !place.timezone) throw new Error('bad pick');
+        new Intl.DateTimeFormat('en', { timeZone: place.timezone });
+      } catch (e) { place = null; }
+    }
+    if (!place) return fail('\u05D4\u05D1\u05D7\u05D9\u05E8\u05D4 \u05DC\u05D0 \u05EA\u05E7\u05D9\u05E0\u05D4, \u05E0\u05E1\u05D5 \u05E9\u05D5\u05D1.', 'Invalid selection, please try again.');
+  }
+
+  if (!place) {
+    if (!fields.city) return fail('\u05D9\u05E9 \u05DC\u05D4\u05D6\u05D9\u05DF \u05E9\u05DD \u05E2\u05D9\u05E8, \u05D0\u05D5 \u05DC\u05E1\u05DE\u05DF \u05D0\u05EA \u05EA\u05D9\u05D1\u05EA \u05D4\u05DE\u05E7\u05E8\u05E8.', 'Please enter a city, or tick the fridge box.');
+    const results = await searchCity(fields.city, lang);
+    if (!results.length) return fail('\u05DC\u05D0 \u05E0\u05DE\u05E6\u05D0\u05D4 \u05E2\u05D9\u05E8 \u05D1\u05E9\u05DD \u05D4\u05D6\u05D4. \u05E0\u05E1\u05D5 \u05E9\u05DD \u05D0\u05D7\u05E8, \u05D0\u05D5 \u05D1\u05D0\u05E0\u05D2\u05DC\u05D9\u05EA.', 'No city found with that name. Try another name, or the English spelling.');
+    if (results.length > 1) return renderCityChooser(fields, results, lang);
+    place = results[0];
+  }
+
+  const pendingId = crypto.randomUUID();
+  await ddb.send(new PutCommand({
+    TableName: CODES_TABLE,
+    Item: {
+      code: pendingId,
+      kind: 'fridge-pending',
+      schemaRedirectUri: fields.redirect_uri,
+      schemaState: fields.state || null,
+      resolvedLocationId: `manual-${crypto.randomUUID()}`,
+      latitude: String(place.latitude),
+      longitude: String(place.longitude),
+      timeZoneId: place.timezone,
+      locationTitle: String(place.label || fields.city).slice(0, 120),
+      candleOffsetMin: parseInt(fields.candleOffset, 10) || 0,
+      havdalahOffsetMin: parseInt(fields.havdalahOffset, 10) || 0,
+      locale,
+      oauthInAccessToken: null,
+      oauthInRefreshToken: null,
+      oauthInInstalledAppId: null,
+      expiresAt: Math.floor(Date.now() / 1000) + 600,
+    },
+  }));
+  console.log(`City install: ${place.label} (${place.latitude},${place.longitude}) tz=${place.timezone}`);
+  // Reuse the existing confirmation step (no fridge chosen, no OAuth-In tokens).
+  return handleFridgeSubmit(new URLSearchParams({ pendingId, fridgeDeviceId: '' }));
+}
+
 function jsonResponse(statusCode, obj) {
   return { statusCode, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) };
 }
@@ -729,6 +997,6 @@ function htmlPage(title, bodyHtml, lang = 'he') {
 // only if it's explicitly the top preference, English otherwise.
 function detectLanguage(event) {
   const header = (event.headers && (event.headers['accept-language'] || event.headers['Accept-Language'])) || '';
-  if (!header) return 'he';
+  const ql = event.queryStringParameters && event.queryStringParameters.lang; if (ql === 'he' || ql === 'en') return ql; if (!header) return 'he';
   return header.toLowerCase().startsWith('he') ? 'he' : 'en';
 }
