@@ -22,7 +22,10 @@ const PROFILE_RA  = '4947f93b-47a8-47cc-aab9-305381576db3'; // "Electra AC RA" -
 // v4 profiles = v3 + st.thermostatSetpoint (SharpTools small tile shows the set temperature in every mode)
 const PROFILE_STD4 = 'b56d7ea0-1db3-4473-a5ed-f3ba17ad9e2b'; // "Electra AC v4"
 const PROFILE_RA4  = 'c7a938eb-59de-4b3c-86f1-780432e5f8ac'; // "Electra AC RA v4"
-const profileIdFor = (kind) => ({ std: PROFILE_STD, ra: PROFILE_RA, std4: PROFILE_STD4, ra4: PROFILE_RA4 }[kind] || PROFILE_STD4);
+// v5 profiles = v4 + st.thermostatOperatingState (SharpTools tile colour/text: heating / cooling)
+const PROFILE_STD5 = '8d1aa89c-dde7-4ec9-bb29-da01644f0293'; // "Electra AC v5"
+const PROFILE_RA5  = 'be84f6e9-92d6-4040-966f-eaa5b2287626';  // "Electra AC RA v5"
+const profileIdFor = (kind) => ({ std: PROFILE_STD, ra: PROFILE_RA, std4: PROFILE_STD4, ra4: PROFILE_RA4, std5: PROFILE_STD5, ra5: PROFILE_RA5 }[kind] || PROFILE_STD5);
 const OAUTH_CLIENT_ID = process.env.OAUTH_CLIENT_ID;
 const OAUTH_CLIENT_SECRET = process.env.OAUTH_CLIENT_SECRET;
 const ENC_KEY = process.env.ENC_KEY;                         // 64 hex chars - SAME value in both regions
@@ -235,7 +238,9 @@ function resolveSetpoints(record, id, oper) {
   const sp = { heat: typeof cur.heat === 'number' ? cur.heat : spt, cool: typeof cur.cool === 'number' ? cur.cool : spt };
   if (isHeatMode(oper.AC_MODE)) sp.heat = spt;
   else if (ELECTRA_MODES.includes(oper.AC_MODE)) sp.cool = spt; // STBY (central unit off): mode unknown, keep both
-  return { sp, changed: sp.heat !== cur.heat || sp.cool !== cur.cool };
+  // remember the last active mode, so "on" from SmartThings resumes it (STBY loses the mode)
+  sp.mode = ELECTRA_MODES.includes(oper.AC_MODE) ? oper.AC_MODE : cur.mode;
+  return { sp, changed: sp.heat !== cur.heat || sp.cool !== cur.cool || sp.mode !== cur.mode };
 }
 // Electra telemetry lags several seconds behind a command. Within this window after we sent a
 // command, our own last-sent OPER is more accurate than telemetry - use it as the base, so quick
@@ -254,19 +259,19 @@ async function saveLastSent(record, id, oper) {
 async function saveSetpoints(record, id, sp) {
   if (!record || !record.accessToken) return;
   const cur = (record.deviceSetpoints || {})[id] || {};
-  if (cur.heat === sp.heat && cur.cool === sp.cool) return;
-  record.deviceSetpoints = { ...(record.deviceSetpoints || {}), [id]: { heat: sp.heat, cool: sp.cool } };
+  if (cur.heat === sp.heat && cur.cool === sp.cool && cur.mode === sp.mode) return;
+  record.deviceSetpoints = { ...(record.deviceSetpoints || {}), [id]: { heat: sp.heat, cool: sp.cool, ...(sp.mode ? { mode: sp.mode } : {}) } };
   try { await updateFields(record.accessToken, { deviceSetpoints: record.deviceSetpoints }); }
   catch (e) { console.warn('saveSetpoints failed:', e.message); }
 }
 
 // kind: 'v8' (legacy Tadiran profile), 'std' ("Electra AC"), 'ra' ("Electra AC RA")
 function stateToStates(st, extId, kind = 'v8', sp = null) {
-  const v4 = /4$/.test(kind); kind = kind.replace(/4$/, ''); // 'std4'/'ra4' = v4 profiles
+  const v5 = /5$/.test(kind), v4 = /[45]$/.test(kind); kind = kind.replace(/[45]$/, ''); // 'std4'/'ra4' = v4, 'std5'/'ra5' = v5 profiles
   const { oper, measured, rat } = st;
   const on = isOn(oper) ? 'on' : 'off';
   const setInt = clamp(parseInt(oper.SPT, 10) || 24, MIN_TEMP, MAX_TEMP);
-  const mode = ELECTRA_MODES.includes(oper.AC_MODE) ? oper.AC_MODE : 'COOL'; // STBY -> show COOL
+  const mode = ELECTRA_MODES.includes(oper.AC_MODE) ? oper.AC_MODE : ((sp && ELECTRA_MODES.includes(sp.mode)) ? sp.mode : 'COOL'); // STBY -> show last mode
   // timeDelta = seconds since the A/C last changed state (grows while idle), NOT a heartbeat,
   // so a successful telemetry read means online; read failures mark offline in the handlers.
   const states = [
@@ -300,6 +305,9 @@ function stateToStates(st, extId, kind = 'v8', sp = null) {
     if (v4) states.push(on === 'on'
       ? { capability: 'st.thermostatSetpoint', attribute: 'thermostatSetpoint', value: setInt, unit: 'C' }
       : { capability: 'st.thermostatSetpoint', attribute: 'thermostatSetpoint', value: null });
+    // v5 only: operating state follows the selected mode (Electra does not report compressor activity)
+    if (v5) states.push({ capability: 'st.thermostatOperatingState', attribute: 'thermostatOperatingState',
+      value: on !== 'on' ? 'idle' : ({ HEAT: 'heating', COOL: 'cooling', DRY: 'cooling', FAN: 'fan only' }[mode] || 'idle') });
     states.push({ capability: 'vehiclepatch55148.acSleep', attribute: 'switch', value: onOff('SLEEP') });
     states.push({ capability: 'vehiclepatch55148.acShabbat', attribute: 'switch', value: onOff('SHABAT') });
     states.push({ capability: 'vehiclepatch55148.acIfeel', attribute: 'switch', value: onOff('IFEEL') });
@@ -323,8 +331,8 @@ const kindOf = (record, id) => (record.deviceProfiles && record.deviceProfiles[i
 
 // Units reporting both sensors get the Return Air profile
 async function detectKind(s, id) {
-  try { const st = await s.getState(id); return st.calc !== null && st.rat !== null ? 'ra4' : 'std4'; }
-  catch (e) { if (e.electra) throw e; return 'std4'; }
+  try { const st = await s.getState(id); return st.calc !== null && st.rat !== null ? 'ra5' : 'std5'; }
+  catch (e) { if (e.electra) throw e; return 'std5'; }
 }
 
 function addStates(dev, states) {
@@ -348,7 +356,7 @@ function applyCommands(currentOper, commands, spIn) {
     switch (`${c.capability}:${c.command}`) {
       case 'st.switch:on':
         if (hasOnOff) set('TURN_ON_OFF', 'ON');
-        else if (o.AC_MODE === 'STBY') set('AC_MODE', 'COOL');
+        else if (o.AC_MODE === 'STBY') { const lm = ELECTRA_MODES.includes(sp.mode) ? sp.mode : 'COOL'; set('AC_MODE', lm); applyModeSetpoint(lm); }
         break;
       case 'st.switch:off':
         if (hasOnOff) set('TURN_ON_OFF', 'OFF'); else set('AC_MODE', 'STBY');
@@ -404,6 +412,7 @@ function applyCommands(currentOper, commands, spIn) {
       default: console.log('Unhandled/unsupported command:', c.capability, c.command);
     }
   }
+  if (ELECTRA_MODES.includes(o.AC_MODE)) sp.mode = o.AC_MODE;
   return { oper: o, changed, handled, sp };
 }
 
@@ -614,7 +623,7 @@ async function syncOne(rec) {
       console.error('SYNC DEBUG - payload:', JSON.stringify(deviceState).slice(0, 3000));
     } catch (e2) { console.error('SYNC DEBUG failed:', e2.message); }
     // Fallback: resend without the newest capabilities so the basic values keep working
-    const NEW = /acSleep|acShabbat|acIfeel|acFilter|acReturnAir|thermostatSetpoint/;
+    const NEW = /acSleep|acShabbat|acIfeel|acFilter|acReturnAir|thermostatSetpoint|thermostatOperatingState/;
     const slim = deviceState.map(d => ({ ...d, states: d.states.filter(x => x.value !== null && !NEW.test(x.capability)) }));
     await new StateUpdateRequest(ST_CLIENT_ID, ST_CLIENT_SECRET)
       .updateState(rec.callbackUrls, refreshed || rec.callbackAuthentication, slim, (auth) => { refreshed = auth; });
@@ -829,7 +838,7 @@ async function handleToken(event) {
 // =====================================================================
 // One-off: move existing devices to the v4 profiles in place (proactive re-discovery with the new
 // profile id), or back to v3 (revert). Invoke with {"migrateV4":["<electraId>"]} / {"revertV4":[...]}.
-async function setV4(ids, toV4) {
+async function setV4(ids, toV4, ver = '4') {
   const out = [];
   for (const rec of await scanAllRecords()) {
     const mine = (rec.knownDeviceIds || []).filter(id => ids.includes(id));
@@ -840,9 +849,9 @@ async function setV4(ids, toV4) {
     });
     const req = new DiscoveryRequest(ST_CLIENT_ID, ST_CLIENT_SECRET);
     for (const id of mine) {
-      const base = String(kinds[id] || 'std').replace(/4$/, '');
+      const base = String(kinds[id] || 'std').replace(/[45]$/, '');
       if (base === 'v8') { out.push(`${id}: legacy v8 - skipped`); continue; }
-      kinds[id] = toV4 ? base + '4' : base;
+      kinds[id] = toV4 ? base + ver : base;
       const d = names[id] || {};
       req.addDevice(new DiscoveryDevice(id, d.name || 'Electra AC', profileIdFor(kinds[id]))
         .manufacturerName('Electra').modelName(String(d.model || 'Electra AC')));
@@ -860,6 +869,7 @@ exports.handler = async (event, context) => {
   if (event.source === 'aws.events' || event.sync === true) return runSync();
   if (Array.isArray(event.migrateV4)) return setV4(event.migrateV4.map(String), true);
   if (Array.isArray(event.revertV4)) return setV4(event.revertV4.map(String), false);
+  if (Array.isArray(event.migrateV5)) return setV4(event.migrateV5.map(String), true, '5');
 
   if (event.requestContext) {
     const path = event.rawPath || event.path || '';

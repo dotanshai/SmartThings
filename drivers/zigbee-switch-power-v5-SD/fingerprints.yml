@@ -89,6 +89,11 @@ zigbeeManufacturer:
     manufacturer: CentraLite
     model: 3200-Sgb
     deviceProfileName: switch-power-energy-plug
+  - id: "_TZ3210_w0qqde0g/TS011F"
+    deviceLabel: TS011F Plug
+    manufacturer: _TZ3210_w0qqde0g
+    model: TS011F
+    deviceProfileName: switch-power-energy-plug-refresh
   - id: "_TZ3000_w0qqde0g/TS011F"
     deviceLabel: TS011F Plug
     manufacturer: _TZ3000_w0qqde0g

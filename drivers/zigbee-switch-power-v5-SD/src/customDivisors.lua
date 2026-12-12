@@ -20,6 +20,7 @@ local customDivisors ={}
         device:get_manufacturer() == "_TZ3000_ynmowqk2" or
         device:get_manufacturer() == "_TZ3000_2putqrmw" or
         device:get_manufacturer() == "_TZ3000_w0qqde0g" or
+        device:get_manufacturer() == "_TZ3210_w0qqde0g" or
         device:get_manufacturer() == "_TZ3000_cphmq0q7") then
           energy_divisor = 100
       elseif device:get_manufacturer() == "_TZ3000_zloso4jk" then
