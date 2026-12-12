@@ -17,3 +17,6 @@ venv/
 *.mov
 luac.out
 *.pdf
+
+*.bak
+*.bak-*
