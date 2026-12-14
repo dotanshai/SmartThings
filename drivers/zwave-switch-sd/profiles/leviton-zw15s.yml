@@ -3,9 +3,9 @@ name: leviton-ZW15S
 components:
 - id: main
   capabilities:
-  - id: perfectworld33337.zwaveMesh
-    version: 1
   - id: switch
+    version: 1
+  - id: perfectworld33337.zwaveMesh
     version: 1
   categories:
   - name: Switch
