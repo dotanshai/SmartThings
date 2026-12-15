@@ -1,0 +1,31 @@
+name: pc-activity
+components:
+  - id: main
+    capabilities:
+      - id: switch
+        version: 1
+      - id: perfectworld33337.pcStatus
+        version: 1
+      - id: refresh
+        version: 1
+    categories:
+      - name: Switch
+preferences:
+  - title: "Idle minutes"
+    name: idleMinutes
+    description: "Minutes without keyboard/mouse before the switch turns off"
+    required: true
+    preferenceType: integer
+    definition:
+      minimum: 1
+      maximum: 240
+      default: 10
+  - title: "Poll interval (seconds)"
+    name: pollSeconds
+    description: "How often the hub checks the PC"
+    required: true
+    preferenceType: integer
+    definition:
+      minimum: 5
+      maximum: 300
+      default: 15

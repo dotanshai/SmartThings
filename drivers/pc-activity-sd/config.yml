@@ -1,0 +1,7 @@
+name: 'PC Activity SD'
+packageKey: 'pc-activity-sd'
+description: 'Switch is on while a Windows PC is in use (keyboard/mouse), off when idle, asleep or off. Needs the PC Activity agent on the PC.'
+vendorSupportInformation: 'https://github.com/dotanshai/SmartThings'
+permissions:
+  lan: {}
+  discovery: {}
