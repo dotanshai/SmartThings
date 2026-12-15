@@ -6,6 +6,8 @@ components:
         version: 1
       - id: perfectworld33337.pcStatus
         version: 1
+      - id: perfectworld33337.pcDebug
+        version: 1
       - id: refresh
         version: 1
     categories:
@@ -29,3 +31,10 @@ preferences:
       minimum: 5
       maximum: 300
       default: 15
+  - title: "Debug info"
+    name: debugMode
+    description: "Show connection details on the device page (turn off when done)"
+    required: false
+    preferenceType: boolean
+    definition:
+      default: false

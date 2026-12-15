@@ -35,3 +35,13 @@ Then delete the device in the app.
 2. במחשב: PowerShell כמנהל, להדביק את פקודת ההתקנה למעלה.
 3. באפליקציה: **+ > הוספת מכשיר > סריקה בסביבה**.
 4. בהגדרות המכשיר: **Idle minutes** - כמה דקות בלי שימוש עד שהמתג כבה.
+## Troubleshooting
+- Device page status: **PC off / asleep**, **Agent stopped (PC is on)**, or **Blocked - check firewall/antivirus**.
+- Turn on **Debug info** in the device settings to see connection details (IP, idle time, errors). Turn it off when done.
+- Run the diagnostic in PowerShell. It copies a report to the clipboard, ready to paste in your message:
+
+      irm https://raw.githubusercontent.com/dotanshai/SmartThings/main/drivers/pc-activity-sd/agent/diagnose.ps1 | iex
+
+## תקלות
+- להפעיל **Debug info** בהגדרות המכשיר כדי לראות פרטי חיבור.
+- להריץ את פקודת האבחון למעלה ב-PowerShell ולהדביק את הדוח (מועתק אוטומטית) בתגובה.
