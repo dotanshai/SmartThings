@@ -15,10 +15,10 @@ Remove-NetFirewallRule -DisplayName 'PC Activity (UDP)', 'PC Activity (TCP)' -Er
 New-NetFirewallRule -DisplayName 'PC Activity (UDP)' -Direction Inbound -Protocol UDP -LocalPort 47811 -RemoteAddress LocalSubnet -Action Allow -Profile Any | Out-Null
 New-NetFirewallRule -DisplayName 'PC Activity (TCP)' -Direction Inbound -Protocol TCP -LocalPort 47812 -RemoteAddress LocalSubnet -Action Allow -Profile Any | Out-Null
 Write-Host 'Creating hidden startup task...'
-$act = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$dir\pc-activity-agent.ps1`""
-$trg = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$act = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\conhost.exe" -Argument "--headless `"$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe`" -NoProfile -ExecutionPolicy Bypass -File `"$dir\pc-activity-agent.ps1`"" -WorkingDirectory $dir
+$trg = @((New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME), (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5))); $trg[0].Delay = 'PT30S'
 $prn = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive
-$set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+$set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable
 Register-ScheduledTask -TaskName 'PC Activity Agent' -Action $act -Trigger $trg -Principal $prn -Settings $set -Force | Out-Null
 Start-ScheduledTask -TaskName 'PC Activity Agent'
 Start-Sleep 5
