@@ -1,0 +1,4 @@
+name: 'Matter RVC SD'
+packageKey: 'matter-rvc-sd'
+permissions:
+  matter: {}

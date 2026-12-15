@@ -4,6 +4,12 @@
 
 Free SmartThings integrations for the Israeli and global SmartThings community.
 
+### 🆕 New: [Matter RVC SD - robot vacuums](drivers/matter-rvc-sd)
+For Matter robot vacuums (tested on Ecovacs T50). Go Home now ends the cleaning job, so the robot docks as Charging instead of Paused - room selection and the next Start work again. Switch from the stock driver without re-pairing.
+
+### 🆕 New: [Matter RVC SD - robot vacuums](drivers/matter-rvc-sd)
+For Matter robot vacuums (tested on Ecovacs T50). Go Home now ends the cleaning job, so the robot docks as Charging instead of Paused - room selection and the next Start work again. Switch from the stock driver without re-pairing.
+
 ### 🆕 New: [PalGate – open gates from SmartThings](schemas/palgate)
 Open PalGate gates from the SmartThings app, by voice (Alexa / Google / Bixby) or from Routines, with a "last result" tile showing if the gate opened. Needs remote-open permission from your gate admin and a second screen for one minute while linking. Unofficial, not affiliated with PAL Electronics.
 
@@ -43,6 +49,8 @@ Install from the **Shai D. Shared Drivers** channel:
 | Z-Wave Window Treatment SD LAN | [22 Z-Wave models](drivers/zwave-window-treatment-sd-lan#supported-devices) |
 | WiFi Presence SD | [Any phone (LAN)](drivers/wifi-presence-sd#supported-devices) |
 | ZXT-120 SD (Remotec AC IR) | [1 Z-Wave model](drivers/zxt-120-sd#supported-devices) |
+| Matter RVC SD (robot vacuums) | [Matter robot vacuums](drivers/matter-rvc-sd#supported-devices) |
+| Matter RVC SD (robot vacuums) | [Matter robot vacuums](drivers/matter-rvc-sd#supported-devices) |
 | Switcher Breeze | [LAN](drivers/switcher-breeze#supported-devices) |
 | Switcher Touch LAN (community driver) | [LAN](drivers/switcher-touch-lan#supported-devices) |
 | Dolphin Boiler SD (LAN) (source only, not in channel) | [LAN](drivers/dolphin-boiler-sd-lan#supported-devices) |
@@ -127,6 +135,8 @@ The **Mesh** tab is built from neighbor tables reported by routers (plugs, switc
 | ZXT-120 SD | ✓ Z-Wave route | [source](drivers/zxt-120-sd) |
 | Z-Wave Switch SD | ✓ Z-Wave route | [source](drivers/zwave-switch-sd) – fork of the SmartThings stock Z-Wave Switch driver |
 | Z-Wave Range Extender SD | ✓ Z-Wave route | [source](drivers/zwave-range-extender-sd) – fork of the SmartThings stock Z-Wave Range Extender driver |
+| Matter RVC SD |  | [source](drivers/matter-rvc-sd) - fork of the SmartThings stock Matter RVC driver |
+| Matter RVC SD |  | [source](drivers/matter-rvc-sd) - fork of the SmartThings stock Matter RVC driver |
 ### 🏠 Floor plan mode
 - In the **Mesh** tab click **Upload plan…** and choose a PNG/JPG of your apartment (screenshot a PDF first).
 - Drag each device to its room – it stays pinned; right-click a device to un-pin it.
