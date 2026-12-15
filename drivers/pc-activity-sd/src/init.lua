@@ -92,8 +92,8 @@ local function set_debug(device, link, poll_text, force)
     emit_text(device, "dbg_link", pcDebug.link, link, force)
     emit_text(device, "dbg_poll", pcDebug.poll, poll_text, force)
   else
-    emit_text(device, "dbg_link", pcDebug.link, "Off - enable in Settings", false)
-    emit_text(device, "dbg_poll", pcDebug.poll, "Off - enable in Settings", false)
+    emit_text(device, "dbg_link", pcDebug.link, "Off", false)
+    emit_text(device, "dbg_poll", pcDebug.poll, "Off", false)
   end
 end
 
@@ -142,8 +142,8 @@ local function poll(driver, device, force)
       log.debug(string.format("[%s] poll %s:%s idle=%ss limit=%ss pid=%s ver=%s -> %s", device.label, tostring(ip), tostring(port), tostring(res.idle), tostring(limit), tostring(res.pid), tostring(res.ver), want))
     end
     set_debug(device,
-      string.format("%s:%s · v%s", tostring(ip), tostring(port), tostring(res.ver or "?")),
-      string.format("%s · idle %s/%ss · ok", clock(device), tostring(res.idle), tostring(limit)), force)
+      tostring(ip),
+      string.format("%s · %s/%ss", clock(device), tostring(res.idle), tostring(limit)), force)
   else
     device:set_field("last_want", nil)
     local fails = (device:get_field("fails") or 0) + 1
@@ -161,8 +161,8 @@ local function poll(driver, device, force)
     set_switch(device, "off")
     emit_text(device, "status_text", pcStatus.status, text, force)
     set_debug(device,
-      string.format("%s:%s", tostring(ip), tostring(port)),
-      string.format("%s · %s · fail %d", clock(device), e, fails), force)
+      tostring(ip),
+      string.format("%s %s #%d", string.sub(clock(device), 1, 5), (e:find("refused") and "refused") or (e:find("timeout") and "timeout") or string.sub(e, 1, 8), fails), force)
   end
 end
 
