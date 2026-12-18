@@ -79,8 +79,8 @@ async function getDevices(token) {
   const items = [];
   let url = `${API}/devices?includeHealth=true`;
   while (url) { const j = await stGet(token, url); items.push(...(j.items || [])); url = j._links?.next?.href || null; }
-  const need = items.filter(d => !d.healthState?.state);
-  await pool(need, 8, async d => { try { d.healthState = await stGet(token, `/devices/${d.deviceId}/health`); } catch { d.healthState = { state: 'UNKNOWN' }; } });
+  
+  
   const rooms = {};
   for (const l of [...new Set(items.map(d => d.locationId))]) {
     try { const j = await stGet(token, `/locations/${l}/rooms`); for (const r of j.items || []) rooms[r.roomId] = r.name; } catch {}
@@ -128,6 +128,7 @@ function localParts(tz) {
 async function scheduled() {
   const recs = []; let start;
   do { const r = await db.send(new ScanCommand({ TableName: E.TABLE, ExclusiveStartKey: start })); recs.push(...(r.Items || [])); start = r.LastEvaluatedKey; } while (start);
+  recs.sort((a, b) => (a.lastRun || '').localeCompare(b.lastRun || ''));
   let blocked = false;
   for (const rec of recs) {
     const { date, hour } = localParts(rec.tz);
