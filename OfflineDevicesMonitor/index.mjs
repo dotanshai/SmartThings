@@ -9,6 +9,8 @@ const API = 'https://api.smartthings.com/v1';
 const TOKEN_URL = 'https://api.smartthings.com/oauth/token';
 const AUTH_URL = 'https://api.smartthings.com/oauth/authorize';
 const SCOPES = 'r:devices:* r:locations:*';
+const BUSY = { he: "השירות אינו זמין זמנית בגלל מגבלת השימוש החדשה של Samsung ב-SmartThings API. נסו שוב מאוחר יותר – דוחות שהוחמצו יישלחו אוטומטית כשהשירות יחזור.", en: "The service is temporarily unavailable due to Samsung’s new SmartThings API usage limit. Please try again later – missed reports will be sent automatically once it’s back." };
+const busyMsg = (e, L) => (e.status === 402 || e.status === 429) ? BUSY[L === 'en' ? 'en' : 'he'] : e.message;
 const SOUNDS = ['pushover','bike','bugle','cashregister','classical','cosmic','falling','gamelan','incoming','intermission','magic','mechanical','pianobar','siren','spacealarm','tugboat','alien','climb','persistent','echo','updown','vibrate','none'];
 const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="100%" height="100%"><rect width="64" height="64" rx="14" fill="#1565c0"/><path d="M14 32L32 16l18 16v18H14z" fill="#fff"/><rect x="27" y="38" width="10" height="12" rx="1" fill="#1565c0"/><circle cx="48" cy="18" r="10" fill="#e53935" stroke="#fff" stroke-width="3"/><path d="M48 12v7" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="48" cy="23.5" r="1.8" fill="#fff"/></svg>';
 
@@ -161,7 +163,7 @@ async function callback(q) {
     const locs = (await stGet(j.access_token, '/locations')).items || [];
     locs.sort((a, b) => a.locationId.localeCompare(b.locationId));
     if (locs[0]) { id = locs[0].locationId; const d = await stGet(j.access_token, `/locations/${id}`); tz = d.timeZoneId || tz; }
-  } catch (e) { console.error('locations', e.message); }
+  } catch (e) { console.error('locations', e.message); if (e.status === 402 || e.status === 429) return page(lang, `<div class="card off">${BUSY[lang]}</div>`, 503); }
   id = id || j.installed_app_id || crypto.randomUUID();
   const old = await getRec(id);
   const rec = { ...(old || { id, key: crypto.randomBytes(16).toString('hex'), channel: 'telegram', hour: 5, lang, excluded: [], created: new Date().toISOString() }),
@@ -174,7 +176,7 @@ async function settings(rec, q) {
   const L = rec.lang || 'he', t = T[L];
   let devs = [], err = '', sounds = SOUNDS.map(s => [s, s]);
   try { const sr = await fetch(`https://api.pushover.net/1/sounds.json?token=${rec.poToken || E.PO_TOKEN}`); const sj = await sr.json(); if (sj.sounds) sounds = Object.entries(sj.sounds); } catch (e) { console.error('sounds', e.message); }
-  try { devs = await getDevices(await getAccess(rec)); } catch (e) { err = e.message; }
+  try { devs = await getDevices(await getAccess(rec)); } catch (e) { err = busyMsg(e, L); }
   const ex = new Set(rec.excluded || []);
   const tgLink = `https://t.me/${E.TG_BOT}?start=${encodeURIComponent(rec.id + '_' + rec.key.slice(0, 16))}`;
   const msg = q.saved ? t.saved : q.sent ? t.sent : q.nc ? t.notConfigured : '';
@@ -240,7 +242,7 @@ export const handler = async (event) => {
     if (path === '/test' && method === 'POST') {
       applyForm(rec, f); await put(rec);
       if (!configured(rec)) return redirect(self + '&nc=1');
-      try { await runCheck(rec, true); } catch (e) { return page(rec.lang, `<div class="card off">${t.error}: ${esc(e.message)}</div><a class="btn" href="${self}">←</a>`, 500); }
+      try { await runCheck(rec, true); } catch (e) { return page(rec.lang, `<div class="card off">${t.error}: ${esc(busyMsg(e, rec.lang))}</div><a class="btn" href="${self}">←</a>`, 500); }
       return redirect(self + '&sent=1');
     }
     if (path === '/unsubscribe' && method === 'GET') return page(L, `<div class="card"><p>${t.unsubQ}</p><form method="post" action="${BASE}/unsubscribe"><input type="hidden" name="id" value="${esc(rec.id)}"><input type="hidden" name="k" value="${rec.key}"><button class="danger" type="submit">${t.unsubBtn}</button></form></div>`);
