@@ -13,16 +13,45 @@ local function comp_id(b)
   return "button" .. b
 end
 
+local function dev_index(device)
+  return tonumber((device.device_network_id or ""):match("band%-buttons%-sd%-(%d+)$")) or 1
+end
+
+local function find_device(driver, n)
+  for _, d in ipairs(driver:get_devices()) do
+    if dev_index(d) == n then return d end
+  end
+end
+
+local function create_device(driver, n)
+  driver:try_create_device({
+    type = "LAN",
+    device_network_id = "band-buttons-sd-" .. n,
+    label = (n == 1) and "Band Buttons" or ("Band Buttons " .. n),
+    profile = "band-buttons",
+    manufacturer = "SD",
+    model = "band-buttons",
+    vendor_provided_label = "Band Buttons " .. n,
+  })
+end
+
 local function hub_ip(driver)
   local env = driver.environment_info
   return (env and env.hub_ipv4) or "HUB-IP"
 end
 
+local function url_for(driver, device)
+  local n = dev_index(device)
+  local base = "http://" .. hub_ip(driver) .. ":" .. tostring(driver.server_port) .. "/press?"
+  if n == 1 then return base .. "b=" end
+  return base .. "d=" .. n .. "&b="
+end
+
 local function publish_url(driver)
   if not driver.server_port then return end
-  local url = "http://" .. hub_ip(driver) .. ":" .. driver.server_port .. "/press?b="
-  log.info("Band Buttons URL: " .. url .. "1")
   for _, device in ipairs(driver:get_devices()) do
+    local url = url_for(driver, device)
+    log.info("Band Buttons URL (" .. device.label .. "): " .. url .. "1")
     device:emit_event(bandUrl.url({ value = url }))
   end
 end
@@ -40,16 +69,17 @@ local function respond(client, code, text)
 end
 
 local function press(driver, q)
-  local device = driver:get_devices()[1]
-  if not device then return 400, "no device" end
+  local n = tonumber(q.d or "1") or 1
+  local device = find_device(driver, n)
+  if not device then return 400, "no device " .. n end
   local key = device.preferences and device.preferences.secretKey
   if key and key ~= "" and q.k ~= key then return 403, "bad key" end
   local b = tonumber(q.b or "")
   if not b or b < 1 or b > NUM then return 400, "b must be 1-" .. NUM end
   device:emit_component_event(device.profile.components[comp_id(b)],
     capabilities.button.button.pushed({ state_change = true }))
-  log.info(string.format("Band Buttons: button%d pushed", b))
-  return 200, "OK button" .. b .. " pushed"
+  log.info(string.format("Band Buttons %d: button%d pushed", n, b))
+  return 200, "OK device" .. n .. " button" .. b .. " pushed"
 end
 
 local function handle_client(driver, client)
@@ -63,7 +93,7 @@ local function handle_client(driver, client)
     local code, text = press(driver, parse_query(q))
     respond(client, code, text)
   else
-    respond(client, 200, "Band Buttons SD OK - use /press?b=1")
+    respond(client, 200, "Band Buttons SD OK - use /press?b=1 (or /press?d=2&b=1)")
   end
   client:close()
 end
@@ -86,6 +116,7 @@ local function start_server(driver)
 end
 
 local function device_init(driver, device)
+  device:online()
   local hide = { visibility = { displayed = false } }
   for i = 1, NUM do
     local c = device.profile.components[comp_id(i)]
@@ -94,26 +125,29 @@ local function device_init(driver, device)
       device:emit_component_event(c, capabilities.button.supportedButtonValues(VALUES, hide))
     end
   end
-  publish_url(driver)
+  if driver.server_port then
+    device:emit_event(bandUrl.url({ value = url_for(driver, device) }))
+  end
+end
+
+local function info_changed(driver, device, event, args)
+  device_init(driver, device)
+  local want = tonumber(device.preferences and device.preferences.numDevices) or 1
+  for n = 2, want do
+    if not find_device(driver, n) then
+      log.info("Creating Band Buttons " .. n)
+      create_device(driver, n)
+    end
+  end
 end
 
 local function discovery(driver, opts, should_continue)
-  if #driver:get_devices() == 0 then
-    driver:try_create_device({
-      type = "LAN",
-      device_network_id = "band-buttons-sd-1",
-      label = "Band Buttons",
-      profile = "band-buttons",
-      manufacturer = "SD",
-      model = "band-buttons",
-      vendor_provided_label = "Band Buttons",
-    })
-  end
+  if not find_device(driver, 1) then create_device(driver, 1) end
 end
 
 local driver = Driver("band-buttons-sd", {
   discovery = discovery,
-  lifecycle_handlers = { init = device_init, added = device_init, infoChanged = device_init },
+  lifecycle_handlers = { init = device_init, added = device_init, infoChanged = info_changed },
 })
 
 cosock.spawn(function() start_server(driver) end, "http-server")

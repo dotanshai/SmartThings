@@ -73,6 +73,15 @@ components:
     categories:
       - name: RemoteController
 preferences:
+  - name: numDevices
+    title: "Number of band devices"
+    description: "Create extra Band Buttons devices (e.g. one per family member)"
+    required: false
+    preferenceType: integer
+    definition:
+      minimum: 1
+      maximum: 5
+      default: 1
   - name: secretKey
     title: "Secret key (optional)"
     description: "If set, requests must include &k=<key>"

@@ -22,6 +22,12 @@ SmartThings Edge (LAN) driver that creates a virtual device with **10 buttons**,
 - The band shows your Event name followed by a zero-based number: **#0 = Button 1 … #9 = Button 10**.
 - API: `GET http://<hub-ip>:<port>/press?b=1` → Button 1 **pushed**. Optional *Secret key* in device settings → add `&k=<key>`.
 
+
+## Multiple bands (family members)
+- Open the Band Buttons device → ⋮ → Settings → **Number of band devices** (1–5).
+- Extra devices are created automatically: **Band Buttons 2, 3…** – rename them (e.g. "Hanit Band").
+- Each device has its own 10 buttons and its own URL: `http://<hub-ip>:<port>/press?d=2&b=` (device 1 keeps `…/press?b=`).
+- Each phone needs its own Notify for Xiaomi (PRO) and uses its own device URL.
 ## Notes
 - Local only: the phone must be on the home WiFi.
 - Edge LAN drivers get a random port – after a hub reboot / driver update the port changes; copy the new URL from the device page.
