@@ -73,7 +73,7 @@ local function press(driver, q)
   local device = find_device(driver, n)
   if not device then return 400, "no device " .. n end
   local key = device.preferences and device.preferences.secretKey
-  if key and key ~= "" and q.k ~= key then return 403, "bad key" end
+  if key and key ~= "" and key ~= "null" and q.k ~= key then return 403, "bad key" end
   local b = tonumber(q.b or "")
   if not b or b < 1 or b > NUM then return 400, "b must be 1-" .. NUM end
   device:emit_component_event(device.profile.components[comp_id(b)],
