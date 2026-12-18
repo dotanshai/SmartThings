@@ -128,14 +128,16 @@ function localParts(tz) {
 async function scheduled() {
   const recs = []; let start;
   do { const r = await db.send(new ScanCommand({ TableName: E.TABLE, ExclusiveStartKey: start })); recs.push(...(r.Items || [])); start = r.LastEvaluatedKey; } while (start);
+  let blocked = false;
   for (const rec of recs) {
     const { date, hour } = localParts(rec.tz);
-    if (hour !== Number(rec.hour ?? 5) || rec.lastRun === date) continue;
-    rec.lastRun = date;
-    try { console.log(rec.id, 'offline:', await runCheck(rec, false)); }
+    if (blocked || hour < Number(rec.hour ?? 5) || rec.lastRun === date) continue;
+    try { console.log(rec.id, 'offline:', await runCheck(rec, false)); rec.lastRun = date; }
     catch (e) {
       console.error(rec.id, e.message);
-      if (e.status >= 400 && e.status < 500 && !rec.authFailed) {
+      if (e.status === 402 || e.status === 429) { blocked = true; console.error('API quota/rate limit - stopping run, retry next hour'); continue; }
+      rec.lastRun = date;
+      if ((e.status === 401 || /invalid_grant/.test(e.message)) && !rec.authFailed) {
         rec.authFailed = true; const L = rec.lang || 'he';
         try { await notify(rec, T[L].title, `${T[L].reauth}\n${BASE}/?lang=${L}`); } catch {}
       }
