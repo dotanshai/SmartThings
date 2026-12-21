@@ -26,7 +26,7 @@ function CliJson([string[]]$a) {
 
 $form = New-Object Windows.Forms.Form
 $form.Text = 'SmartThings Offline Report - Settings'; $form.ClientSize = S 800 690; $form.StartPosition = 'CenterScreen'
-$form.Font = New-Object Drawing.Font('Segoe UI', 9); $form.FormBorderStyle = 'FixedDialog'; $form.MaximizeBox = $false
+$form.Font = New-Object Drawing.Font('Segoe UI', 9); $form.FormBorderStyle = 'FixedDialog'; $form.MaximizeBox = $false; $ip = Join-Path $dir 'icon.ico'; if (Test-Path $ip) { $form.Icon = New-Object Drawing.Icon($ip) }
 
 $gbCli = Add-Ctl $form 'GroupBox' @{ Text = 'SmartThings CLI'; Location = (P 10 8); Size = (S 780 58) }
 [void](Add-Ctl $gbCli 'Label' @{ Text = 'smartthings.exe'; Location = (P 12 25); AutoSize = $true })
