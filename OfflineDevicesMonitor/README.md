@@ -1,5 +1,8 @@
 # Offline Devices Monitor
 
+> ⚠️ **The hosted service is suspended (Dec 2026)**: Samsung now requires a paid SmartThings API plan, which isn't available in Israel.
+> 👉 Use the free **[PC version](PC-Report/README.md)** instead – runs on your own Windows PC with your own SmartThings login.
+
 Daily Telegram / Pushover alert listing your SmartThings devices that are **offline**.
 
 👉 **Connect:** https://tinyurl.com/st-offline-monitor
