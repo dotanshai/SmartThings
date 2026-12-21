@@ -6,6 +6,7 @@ $cfgPath = Join-Path $dir 'config.json'
 $report = Join-Path $dir 'offline-report.ps1'
 $log = Join-Path $dir 'offline-report.log'
 $TASK = 'SmartThings Offline Report'
+$UI_SCALE = 1.25   # window size: 1.0 = small, 1.25 = default, 1.5 = large
 $cfg = $null
 if (Test-Path $cfgPath) { try { $cfg = Get-Content $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json } catch {} }
 $script:excluded = @(); if ($cfg -and $cfg.excluded) { $script:excluded = @($cfg.excluded) }
@@ -161,5 +162,6 @@ $btnTest.Add_Click({
 $btnRemove.Add_Click({ Unregister-ScheduledTask -TaskName $TASK -Confirm:$false -ErrorAction SilentlyContinue; Set-Status 'Schedule removed. Settings are kept in config.json.' })
 $btnLog.Add_Click({ if (Test-Path $log) { Start-Process notepad.exe $log } else { Msg 'No log yet.' } })
 $form.Add_FormClosing({ $script:closing = $true })
+$form.AutoScaleMode = 'None'; $form.Font = New-Object Drawing.Font('Segoe UI', [single](9 * $UI_SCALE)); $form.Scale((New-Object Drawing.SizeF($UI_SCALE, $UI_SCALE))); foreach ($col in $lv.Columns) { $col.Width = [int]($col.Width * $UI_SCALE) }
 $form.TopMost = $true; $form.Add_Shown({ $form.Activate(); $form.TopMost = $false })
 [void]$form.ShowDialog()
