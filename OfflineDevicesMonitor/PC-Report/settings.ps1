@@ -104,6 +104,22 @@ $t = Get-ScheduledTask -TaskName $TASK -ErrorAction SilentlyContinue
 if ($t) { try { $nud.Value = ([datetime]$t.Triggers[0].StartBoundary).Hour } catch { $nud.Value = 5 }; $chkWake.Checked = [bool]$t.Settings.WakeToRun; $lblStatus.Text = "Scheduled task found: daily at $($nud.Value):00. $($script:excluded.Count) device(s) excluded." }
 else { $nud.Value = 5; $chkWake.Checked = $true; $lblStatus.Text = 'Not scheduled yet. Fill in the settings and click Save & schedule.' }
 
+$scanPath = Join-Path $dir 'last-scan.json'
+if (Test-Path $scanPath) {
+  try {
+    $snap = Get-Content $scanPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $lv.BeginUpdate()
+    foreach ($row in @($snap.items)) {
+      $it = New-Object Windows.Forms.ListViewItem([string]$row.name); [void]$it.SubItems.Add([string]$row.room); [void]$it.SubItems.Add([string]$row.state)
+      $it.Tag = [string]$row.id; $it.Checked = ($script:excluded -contains [string]$row.id)
+      if ($row.state -eq 'OFFLINE') { $it.ForeColor = [Drawing.Color]::Firebrick }
+      [void]$lv.Items.Add($it)
+    }
+    $lv.EndUpdate()
+    $script:sorter.Col = 2; $script:sorter.Order = 1; $lv.ListViewItemSorter = $script:sorter; $lv.Sort()
+    $lblScan.Text = "Last scan: $($snap.date) - $(@($snap.items | Where-Object { $_.state -eq 'OFFLINE' }).Count) offline"
+  } catch {}
+}
 # ---- actions ----
 $btnBrowse.Add_Click({ $d = New-Object Windows.Forms.OpenFileDialog; $d.Filter = 'smartthings.exe|smartthings.exe|All files|*.*'; if ($d.ShowDialog() -eq 'OK') { $tbCli.Text = $d.FileName } })
 $btnCheck.Add_Click({
@@ -151,6 +167,8 @@ $btnScan.Add_Click({
     $prog.Value++; $lblScan.Text = "$($prog.Value)/$($lv.Items.Count) checked, $off offline"
     [Windows.Forms.Application]::DoEvents()
   }
+  $snap = [ordered]@{ date = (Get-Date -Format 'yyyy-MM-dd HH:mm'); items = @($lv.Items | ForEach-Object { [ordered]@{ id = [string]$_.Tag; name = $_.Text; room = $_.SubItems[1].Text; state = $_.SubItems[2].Text } }) }
+  [IO.File]::WriteAllText($scanPath, ($snap | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding($false)))
   $script:sorter.Col = 2; $script:sorter.Order = 1; $lv.ListViewItemSorter = $script:sorter; $lv.Sort(); Set-Status "Scan done: $off offline. Tick devices to exclude, then click Save & schedule."
   $btnScan.Enabled = $true
 })
