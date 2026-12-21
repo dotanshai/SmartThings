@@ -31,11 +31,11 @@ $hour = Read-Host "Daily report hour 0-23 [5]"; if ($hour -notmatch '^\d{1,2}$' 
 $cfg = [ordered]@{ cli = $cli; lang = $lang; telegram = $tg; pushover = $po; excluded = @() }
 if ((Read-Host "Scan now to choose devices to exclude (offline on purpose)? Takes a few minutes. (y/n) [y]") -ne 'n') {
   $devs = @()
-  try { $devs = @(((& $cli devices -j) -join "`n") | ConvertFrom-Json) } catch {}
+  try { $tmp = ((& $cli devices -j 2>$null) -join "`n") | ConvertFrom-Json; $devs = @($tmp) } catch {}
   $off = @(); Write-Host "Checking $($devs.Count) devices" -NoNewline
   foreach ($d in $devs) {
     Write-Host '.' -NoNewline
-    try { $h = ((& $cli devices:health $d.deviceId -j) -join "`n") | ConvertFrom-Json; if ($h.state -eq 'OFFLINE') { $off += $d } } catch {}
+    try { $h = ((& $cli devices:health $d.deviceId -j 2>$null) -join "`n") | ConvertFrom-Json; if ($h.state -eq 'OFFLINE') { $off += $d } } catch {}
   }
   Write-Host ''
   if ($off.Count -eq 0) { Write-Host "No offline devices right now." }
