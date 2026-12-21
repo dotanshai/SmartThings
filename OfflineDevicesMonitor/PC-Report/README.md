@@ -12,6 +12,15 @@ Example message:
 
 Nothing is sent when everything is online.
 
+## Quick install
+1. Download the [SmartThings CLI](https://github.com/SmartThingsCommunity/smartthings-cli/releases) (`smartthings.exe`).
+2. Open **PowerShell** and paste:
+
+        [Net.ServicePointManager]::SecurityProtocol='Tls12'; $d="$env:USERPROFILE\SmartThings-Offline-Report"; New-Item -ItemType Directory -Force $d | Out-Null; foreach ($f in 'offline-report.ps1','settings.ps1','setup.ps1','icon.ico') { Invoke-WebRequest "https://raw.githubusercontent.com/dotanshai/SmartThings/main/OfflineDevicesMonitor/PC-Report/$f" -OutFile "$d\$f" }; $l=(New-Object -ComObject WScript.Shell).CreateShortcut("$env:USERPROFILE\Desktop\SmartThings Offline Report.lnk"); $l.TargetPath='powershell.exe'; $l.Arguments="-NoProfile -ExecutionPolicy Bypass -WindowStyle Minimized -File `"$d\settings.ps1`""; $l.IconLocation="$d\icon.ico,0"; $l.Save(); powershell -ExecutionPolicy Bypass -File "$d\settings.ps1"
+
+3. In the settings window: browse to `smartthings.exe`, fill in Telegram and/or Pushover → **Scan devices** → tick devices to exclude → **Save & schedule** → **Send test now**.
+
+Later, open the settings with the **SmartThings Offline Report** icon on your desktop.
 ## Requirements
 - Windows PC that is on or asleep at the report time (it wakes the PC), and stays signed in to Windows
 - [SmartThings CLI](https://github.com/SmartThingsCommunity/smartthings-cli/releases) (`smartthings.exe`)
