@@ -37,7 +37,7 @@ $devices = @($devices)
 $rooms = @{}
 foreach ($l in @(Invoke-Cli @('locations', '-j'))) {
   if (-not $l.locationId) { continue }
-  foreach ($r in @(Invoke-Cli @('locations:rooms', $l.locationId, '-j'))) { if ($r.roomId) { $rooms[[string]$r.roomId] = $r.name } }
+  foreach ($r in @(Invoke-Cli @('locations:rooms', '-l', $l.locationId, '-j'))) { if ($r.roomId) { $rooms[[string]$r.roomId] = $r.name } }
 }
 $ex = @($cfg.excluded)
 $lines = @()
