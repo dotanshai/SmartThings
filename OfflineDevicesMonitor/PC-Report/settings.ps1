@@ -60,12 +60,33 @@ $nud = Add-Ctl $gbSch 'NumericUpDown' @{ Location = (P 110 21); Size = (S 50 23)
 [void](Add-Ctl $gbSch 'Label' @{ Text = ':00'; Location = (P 164 24); AutoSize = $true })
 $chkWake = Add-Ctl $gbSch 'CheckBox' @{ Text = 'Wake the PC from sleep to send the report'; Location = (P 220 22); Size = (S 400 22) }
 
-$gbDev = Add-Ctl $form 'GroupBox' @{ Text = 'Devices - tick a device to exclude it from the report'; Location = (P 10 288); Size = (S 780 330) }
+$gbDev = Add-Ctl $form 'GroupBox' @{ Text = 'Devices - tick to exclude from the report, click a column title to sort'; Location = (P 10 288); Size = (S 780 330) }
 $btnScan = Add-Ctl $gbDev 'Button' @{ Text = 'Scan devices'; Location = (P 12 22); Size = (S 120 28) }
 $lblScan = Add-Ctl $gbDev 'Label' @{ Text = ''; Location = (P 140 28); Size = (S 250 20) }
 $prog = Add-Ctl $gbDev 'ProgressBar' @{ Location = (P 400 24); Size = (S 367 22) }
 $lv = Add-Ctl $gbDev 'ListView' @{ Location = (P 12 58); Size = (S 756 262); View = 'Details'; CheckBoxes = $true; FullRowSelect = $true; GridLines = $true }
 [void]$lv.Columns.Add('Device (tick = exclude)', 330); [void]$lv.Columns.Add('Room', 230); [void]$lv.Columns.Add('Status', 160)
+if (-not ('LvSorter' -as [type])) {
+Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @"
+using System; using System.Collections; using System.Windows.Forms;
+public class LvSorter : IComparer {
+  public int Col = 0; public int Order = 1;
+  public int Compare(object a, object b) {
+    ListViewItem x = (ListViewItem)a, y = (ListViewItem)b;
+    string s1 = Col < x.SubItems.Count ? x.SubItems[Col].Text : "";
+    string s2 = Col < y.SubItems.Count ? y.SubItems[Col].Text : "";
+    int r = String.Compare(s1, s2, StringComparison.CurrentCultureIgnoreCase);
+    if (r == 0) r = String.Compare(x.Text, y.Text, StringComparison.CurrentCultureIgnoreCase);
+    return r * Order;
+  }
+}
+"@
+}
+$script:sorter = New-Object LvSorter
+$lv.Add_ColumnClick({ param($sender, $e)
+  if ($script:sorter.Col -eq $e.Column) { $script:sorter.Order = -$script:sorter.Order } else { $script:sorter.Col = $e.Column; $script:sorter.Order = 1 }
+  $lv.ListViewItemSorter = $script:sorter; $lv.Sort()
+})
 
 $btnSave = Add-Ctl $form 'Button' @{ Text = 'Save && schedule'; Location = (P 10 626); Size = (S 150 30) }
 $btnTest = Add-Ctl $form 'Button' @{ Text = 'Send test now'; Location = (P 166 626); Size = (S 130 30) }
@@ -130,7 +151,7 @@ $btnScan.Add_Click({
     $prog.Value++; $lblScan.Text = "$($prog.Value)/$($lv.Items.Count) checked, $off offline"
     [Windows.Forms.Application]::DoEvents()
   }
-  Set-Status "Scan done: $off offline. Tick devices to exclude, then click Save & schedule."
+  $script:sorter.Col = 2; $script:sorter.Order = 1; $lv.ListViewItemSorter = $script:sorter; $lv.Sort(); Set-Status "Scan done: $off offline. Tick devices to exclude, then click Save & schedule."
   $btnScan.Enabled = $true
 })
 function Save-All {
