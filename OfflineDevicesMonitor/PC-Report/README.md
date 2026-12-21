@@ -28,6 +28,8 @@ Nothing is sent when everything is online.
 
 Optional: in Windows Power Options, enable **Allow wake timers** so the PC can wake up for the report.
 
+**Prefer a window?** Run `powershell -ExecutionPolicy Bypass -File .\settings.ps1` for a settings window: channels, schedule, a device list with exclude checkboxes, and a test button.
+
 ## Change settings / test / remove
 - Change settings: run `setup.ps1` again, or edit `config.json`
 - Send a test now: `powershell -ExecutionPolicy Bypass -File .\offline-report.ps1 -Force`
