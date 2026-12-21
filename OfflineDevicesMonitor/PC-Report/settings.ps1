@@ -70,7 +70,7 @@ $btnSave = Add-Ctl $form 'Button' @{ Text = 'Save && schedule'; Location = (P 10
 $btnTest = Add-Ctl $form 'Button' @{ Text = 'Send test now'; Location = (P 166 626); Size = (S 130 30) }
 $btnRemove = Add-Ctl $form 'Button' @{ Text = 'Remove schedule'; Location = (P 302 626); Size = (S 140 30) }
 $btnLog = Add-Ctl $form 'Button' @{ Text = 'Open log'; Location = (P 448 626); Size = (S 100 30) }
-$lblStatus = Add-Ctl $form 'Label' @{ Text = 'Ready.'; Location = (P 10 664); Size = (S 780 20) }
+$lblStatus = Add-Ctl $form 'Label' @{ Text = 'Ready.'; Location = (P 10 664); Size = (S 780 20); UseMnemonic = $false }
 
 # ---- load current settings ----
 $def = @((Join-Path $dir 'smartthings.exe'), (Join-Path (Split-Path $dir -Parent) 'smartthings.exe'), (Get-Command smartthings.exe -ErrorAction SilentlyContinue).Source) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
@@ -161,5 +161,5 @@ $btnTest.Add_Click({
 $btnRemove.Add_Click({ Unregister-ScheduledTask -TaskName $TASK -Confirm:$false -ErrorAction SilentlyContinue; Set-Status 'Schedule removed. Settings are kept in config.json.' })
 $btnLog.Add_Click({ if (Test-Path $log) { Start-Process notepad.exe $log } else { Msg 'No log yet.' } })
 $form.Add_FormClosing({ $script:closing = $true })
-$form.Add_Shown({ $form.Activate() })
+$form.TopMost = $true; $form.Add_Shown({ $form.Activate(); $form.TopMost = $false })
 [void]$form.ShowDialog()
