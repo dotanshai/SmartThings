@@ -71,6 +71,7 @@ $tbGaTok = Add-Ctl $gbNot 'TextBox' @{ Location = (P 345 187); Size = (S 180 23)
 $tbGaUrl = Add-Ctl $gbNot 'TextBox' @{ Location = (P 565 187); Size = (S 90 23); Text = 'https://api.green-api.com' }
 $btnGaHelp = Add-Ctl $gbNot 'Button' @{ Text = 'How?'; Location = (P 662 185); Size = (S 105 26) }
 
+$tt = New-Object Windows.Forms.ToolTip; $tt.SetToolTip($chkWa, 'WhatsApp via CallMeBot - free, personal use. Uses the Phone + API key on this row.'); $tt.SetToolTip($chkGa, 'WhatsApp via GREEN-API - free Developer plan. Sends to the Phone in the WA CallMeBot row.')
 $gbSch = Add-Ctl $form 'GroupBox' @{ Text = 'Schedule'; Location = (P 10 298); Size = (S 780 52) }
 [void](Add-Ctl $gbSch 'Label' @{ Text = 'Daily report at'; Location = (P 12 24); AutoSize = $true })
 $nud = Add-Ctl $gbSch 'NumericUpDown' @{ Location = (P 110 21); Size = (S 50 23); Minimum = 0; Maximum = 23 }
