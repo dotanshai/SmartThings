@@ -28,6 +28,14 @@ function Send-Report($title, $text) {
       Invoke-WebRequest -Uri $u -UseBasicParsing | Out-Null
     } catch { Write-Log "WhatsApp failed: $($_.Exception.Message)" }
   }
+  if ($cfg.greenapi -and $cfg.greenapi.idInstance -and $cfg.greenapi.token -and $cfg.greenapi.phone) {
+    try {
+      $base = if ($cfg.greenapi.apiUrl) { ([string]$cfg.greenapi.apiUrl).TrimEnd('/') } else { 'https://api.green-api.com' }
+      $chat = (([string]$cfg.greenapi.phone) -replace '[^0-9]', '') + '@c.us'
+      $gaBody = @{ chatId = $chat; message = "*$title*`n`n$text" } | ConvertTo-Json -Compress
+      Invoke-RestMethod -Uri "$base/waInstance$($cfg.greenapi.idInstance)/sendMessage/$($cfg.greenapi.token)" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($gaBody)) | Out-Null
+    } catch { Write-Log "Green-API failed: $($_.Exception.Message)" }
+  }
   if ($cfg.pushover -and $cfg.pushover.token -and $cfg.pushover.userKey) {
     try {
       $msg = if ($text.Length -gt 1000) { $text.Substring(0, 1000) } else { $text }
