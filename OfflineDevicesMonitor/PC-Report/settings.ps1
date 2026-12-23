@@ -25,7 +25,7 @@ function CliJson([string[]]$a) {
 }
 
 $form = New-Object Windows.Forms.Form
-$form.Text = 'SmartThings Offline Report - Settings'; $form.ClientSize = S 800 690; $form.StartPosition = 'CenterScreen'
+$form.Text = 'SmartThings Offline Report - Settings'; $form.ClientSize = S 800 724; $form.StartPosition = 'CenterScreen'
 $form.Font = New-Object Drawing.Font('Segoe UI', 9); $form.FormBorderStyle = 'FixedDialog'; $form.MaximizeBox = $false; $ip = Join-Path $dir 'icon.ico'; if (Test-Path $ip) { $form.Icon = New-Object Drawing.Icon($ip) }
 
 $gbCli = Add-Ctl $form 'GroupBox' @{ Text = 'SmartThings CLI'; Location = (P 10 8); Size = (S 780 58) }
@@ -34,7 +34,7 @@ $tbCli = Add-Ctl $gbCli 'TextBox' @{ Location = (P 110 22); Size = (S 420 23) }
 $btnBrowse = Add-Ctl $gbCli 'Button' @{ Text = 'Browse...'; Location = (P 536 20); Size = (S 80 26) }
 $btnCheck = Add-Ctl $gbCli 'Button' @{ Text = 'Check login'; Location = (P 622 20); Size = (S 145 26) }
 
-$gbNot = Add-Ctl $form 'GroupBox' @{ Text = 'Notifications'; Location = (P 10 72); Size = (S 780 152) }
+$gbNot = Add-Ctl $form 'GroupBox' @{ Text = 'Notifications'; Location = (P 10 72); Size = (S 780 186) }
 [void](Add-Ctl $gbNot 'Label' @{ Text = 'Message language'; Location = (P 12 27); AutoSize = $true })
 $cbLang = Add-Ctl $gbNot 'ComboBox' @{ Location = (P 130 23); Size = (S 120 23); DropDownStyle = 'DropDownList' }
 [void]$cbLang.Items.AddRange(@('Hebrew', 'English'))
@@ -54,13 +54,20 @@ $cbSound = Add-Ctl $gbNot 'ComboBox' @{ Location = (P 180 120); Size = (S 270 23
 [void]$cbSound.Items.AddRange(@('', 'pushover', 'bike', 'bugle', 'cashregister', 'classical', 'cosmic', 'falling', 'gamelan', 'incoming', 'intermission', 'magic', 'mechanical', 'pianobar', 'siren', 'spacealarm', 'tugboat', 'alien', 'climb', 'persistent', 'echo', 'updown', 'vibrate', 'none'))
 $btnSounds = Add-Ctl $gbNot 'Button' @{ Text = 'Load my sounds'; Location = (P 460 118); Size = (S 140 26) }
 
-$gbSch = Add-Ctl $form 'GroupBox' @{ Text = 'Schedule'; Location = (P 10 230); Size = (S 780 52) }
+$chkWa = Add-Ctl $gbNot 'CheckBox' @{ Text = 'WhatsApp'; Location = (P 12 154); Size = (S 90 22) }
+[void](Add-Ctl $gbNot 'Label' @{ Text = 'Phone'; Location = (P 110 157); AutoSize = $true })
+$tbWaPhone = Add-Ctl $gbNot 'TextBox' @{ Location = (P 180 153); Size = (S 270 23) }
+[void](Add-Ctl $gbNot 'Label' @{ Text = 'API key'; Location = (P 460 157); AutoSize = $true })
+$tbWaKey = Add-Ctl $gbNot 'TextBox' @{ Location = (P 515 153); Size = (S 140 23) }
+$btnWaHelp = Add-Ctl $gbNot 'Button' @{ Text = 'Get free key'; Location = (P 662 151); Size = (S 105 26) }
+
+$gbSch = Add-Ctl $form 'GroupBox' @{ Text = 'Schedule'; Location = (P 10 264); Size = (S 780 52) }
 [void](Add-Ctl $gbSch 'Label' @{ Text = 'Daily report at'; Location = (P 12 24); AutoSize = $true })
 $nud = Add-Ctl $gbSch 'NumericUpDown' @{ Location = (P 110 21); Size = (S 50 23); Minimum = 0; Maximum = 23 }
 [void](Add-Ctl $gbSch 'Label' @{ Text = ':00'; Location = (P 164 24); AutoSize = $true })
 $chkWake = Add-Ctl $gbSch 'CheckBox' @{ Text = 'Wake the PC from sleep to send the report'; Location = (P 220 22); Size = (S 400 22) }
 
-$gbDev = Add-Ctl $form 'GroupBox' @{ Text = 'Devices - tick to exclude from the report, click a column title to sort'; Location = (P 10 288); Size = (S 780 330) }
+$gbDev = Add-Ctl $form 'GroupBox' @{ Text = 'Devices - tick to exclude from the report, click a column title to sort'; Location = (P 10 322); Size = (S 780 330) }
 $btnScan = Add-Ctl $gbDev 'Button' @{ Text = 'Scan devices'; Location = (P 12 22); Size = (S 120 28) }
 $lblScan = Add-Ctl $gbDev 'Label' @{ Text = ''; Location = (P 140 28); Size = (S 250 20) }
 $prog = Add-Ctl $gbDev 'ProgressBar' @{ Location = (P 400 24); Size = (S 367 22) }
@@ -88,11 +95,11 @@ $lv.Add_ColumnClick({ param($sender, $e)
   $lv.ListViewItemSorter = $script:sorter; $lv.Sort()
 })
 
-$btnSave = Add-Ctl $form 'Button' @{ Text = 'Save && schedule'; Location = (P 10 626); Size = (S 150 30) }
-$btnTest = Add-Ctl $form 'Button' @{ Text = 'Send test now'; Location = (P 166 626); Size = (S 130 30) }
-$btnRemove = Add-Ctl $form 'Button' @{ Text = 'Remove schedule'; Location = (P 302 626); Size = (S 140 30) }
-$btnLog = Add-Ctl $form 'Button' @{ Text = 'Open log'; Location = (P 448 626); Size = (S 100 30) }
-$lblStatus = Add-Ctl $form 'Label' @{ Text = 'Ready.'; Location = (P 10 664); Size = (S 780 20); UseMnemonic = $false }
+$btnSave = Add-Ctl $form 'Button' @{ Text = 'Save && schedule'; Location = (P 10 660); Size = (S 150 30) }
+$btnTest = Add-Ctl $form 'Button' @{ Text = 'Send test now'; Location = (P 166 660); Size = (S 130 30) }
+$btnRemove = Add-Ctl $form 'Button' @{ Text = 'Remove schedule'; Location = (P 302 660); Size = (S 140 30) }
+$btnLog = Add-Ctl $form 'Button' @{ Text = 'Open log'; Location = (P 448 660); Size = (S 100 30) }
+$lblStatus = Add-Ctl $form 'Label' @{ Text = 'Ready.'; Location = (P 10 698); Size = (S 780 20); UseMnemonic = $false }
 
 # ---- load current settings ----
 $def = @((Join-Path $dir 'smartthings.exe'), (Join-Path (Split-Path $dir -Parent) 'smartthings.exe'), (Get-Command smartthings.exe -ErrorAction SilentlyContinue).Source) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
@@ -100,6 +107,7 @@ $tbCli.Text = if ($cfg -and $cfg.cli) { $cfg.cli } else { "$def" }
 $cbLang.SelectedIndex = if ($cfg -and $cfg.lang -eq 'en') { 1 } else { 0 }
 if ($cfg -and $cfg.telegram) { $chkTg.Checked = $true; $tbTgTok.Text = $cfg.telegram.token; $tbTgChat.Text = [string]$cfg.telegram.chatId }
 if ($cfg -and $cfg.pushover) { $chkPo.Checked = $true; $tbPoTok.Text = $cfg.pushover.token; $tbPoKey.Text = $cfg.pushover.userKey; $cbSound.Text = $cfg.pushover.sound }
+if ($cfg -and $cfg.whatsapp) { $chkWa.Checked = $true; $tbWaPhone.Text = [string]$cfg.whatsapp.phone; $tbWaKey.Text = [string]$cfg.whatsapp.apiKey }
 $t = Get-ScheduledTask -TaskName $TASK -ErrorAction SilentlyContinue
 if ($t) { try { $nud.Value = ([datetime]$t.Triggers[0].StartBoundary).Hour } catch { $nud.Value = 5 }; $chkWake.Checked = [bool]$t.Settings.WakeToRun; $lblStatus.Text = "Scheduled task found: daily at $($nud.Value):00. $($script:excluded.Count) device(s) excluded." }
 else { $nud.Value = 5; $chkWake.Checked = $true; $lblStatus.Text = 'Not scheduled yet. Fill in the settings and click Save & schedule.' }
@@ -175,13 +183,15 @@ $btnScan.Add_Click({
 function Save-All {
   $exe = $tbCli.Text.Trim('"')
   if (-not (Test-Path $exe)) { Msg 'smartthings.exe not found.'; return $false }
-  if (-not $chkTg.Checked -and -not $chkPo.Checked) { Msg 'Choose Telegram and/or Pushover.'; return $false }
+  if (-not $chkTg.Checked -and -not $chkPo.Checked -and -not $chkWa.Checked) { Msg 'Choose at least one: Telegram, Pushover or WhatsApp.'; return $false }
+  if ($chkWa.Checked -and (-not $tbWaPhone.Text.Trim() -or -not $tbWaKey.Text.Trim())) { Msg 'WhatsApp needs your phone number and CallMeBot API key.'; return $false }
   if ($chkTg.Checked -and (-not $tbTgTok.Text.Trim() -or -not $tbTgChat.Text.Trim())) { Msg 'Telegram needs a bot token and a chat ID.'; return $false }
   if ($chkPo.Checked -and (-not $tbPoTok.Text.Trim() -or -not $tbPoKey.Text.Trim())) { Msg 'Pushover needs an app token and a user key.'; return $false }
   if ($lv.Items.Count -gt 0) { $script:excluded = @($lv.CheckedItems | ForEach-Object { [string]$_.Tag }) }
   $tg = $null; if ($chkTg.Checked) { $tg = [ordered]@{ token = $tbTgTok.Text.Trim(); chatId = $tbTgChat.Text.Trim() } }
   $po = $null; if ($chkPo.Checked) { $po = [ordered]@{ token = $tbPoTok.Text.Trim(); userKey = $tbPoKey.Text.Trim(); sound = $cbSound.Text.Trim() } }
-  $new = [ordered]@{ cli = $exe; lang = $(if ($cbLang.SelectedIndex -eq 1) { 'en' } else { 'he' }); telegram = $tg; pushover = $po; excluded = @($script:excluded) }
+  $wa = $null; if ($chkWa.Checked) { $wa = [ordered]@{ phone = $tbWaPhone.Text.Trim(); apiKey = $tbWaKey.Text.Trim() } }
+  $new = [ordered]@{ cli = $exe; lang = $(if ($cbLang.SelectedIndex -eq 1) { 'en' } else { 'he' }); telegram = $tg; pushover = $po; whatsapp = $wa; excluded = @($script:excluded) }
   [IO.File]::WriteAllText($cfgPath, ($new | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false)))
   $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$report`""
   $trg = New-ScheduledTaskTrigger -Daily -At ([datetime]::Today.AddHours([int]$nud.Value))
@@ -192,6 +202,7 @@ function Save-All {
   Set-Status "Saved. Daily report at $($nud.Value):00, $($script:excluded.Count) device(s) excluded."
   return $true
 }
+$btnWaHelp.Add_Click({ Msg "Free WhatsApp messages via CallMeBot (personal use):`n`n1. Open callmebot.com and follow the WhatsApp setup: add the CallMeBot number to your contacts and send it the activation message from WhatsApp.`n2. The bot replies with your API key (if not within 2 minutes, try again after 24 hours).`n3. Enter your phone number with country code (e.g. +972501234567) and the key here."; Start-Process 'https://www.callmebot.com' })
 $btnSave.Add_Click({ [void](Save-All) })
 $btnTest.Add_Click({
   if (-not (Save-All)) { return }
