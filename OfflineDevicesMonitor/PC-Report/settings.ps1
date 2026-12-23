@@ -55,14 +55,14 @@ $cbSound = Add-Ctl $gbNot 'ComboBox' @{ Location = (P 180 120); Size = (S 270 23
 [void]$cbSound.Items.AddRange(@('', 'pushover', 'bike', 'bugle', 'cashregister', 'classical', 'cosmic', 'falling', 'gamelan', 'incoming', 'intermission', 'magic', 'mechanical', 'pianobar', 'siren', 'spacealarm', 'tugboat', 'alien', 'climb', 'persistent', 'echo', 'updown', 'vibrate', 'none'))
 $btnSounds = Add-Ctl $gbNot 'Button' @{ Text = 'Load my sounds'; Location = (P 460 118); Size = (S 140 26) }
 
-$chkWa = Add-Ctl $gbNot 'CheckBox' @{ Text = 'WhatsApp'; Location = (P 12 154); Size = (S 90 22) }
+$chkWa = Add-Ctl $gbNot 'CheckBox' @{ Text = 'WA CallMeBot'; Location = (P 12 154); Size = (S 100 22) }
 [void](Add-Ctl $gbNot 'Label' @{ Text = 'Phone'; Location = (P 110 157); AutoSize = $true })
 $tbWaPhone = Add-Ctl $gbNot 'TextBox' @{ Location = (P 180 153); Size = (S 270 23) }
 [void](Add-Ctl $gbNot 'Label' @{ Text = 'API key'; Location = (P 460 157); AutoSize = $true })
 $tbWaKey = Add-Ctl $gbNot 'TextBox' @{ Location = (P 515 153); Size = (S 140 23) }
 $btnWaHelp = Add-Ctl $gbNot 'Button' @{ Text = 'Get free key'; Location = (P 662 151); Size = (S 105 26) }
 
-$chkGa = Add-Ctl $gbNot 'CheckBox' @{ Text = 'Green-API'; Location = (P 12 188); Size = (S 95 22) }
+$chkGa = Add-Ctl $gbNot 'CheckBox' @{ Text = 'WA Green-API'; Location = (P 12 188); Size = (S 100 22) }
 [void](Add-Ctl $gbNot 'Label' @{ Text = 'Instance'; Location = (P 110 191); AutoSize = $true })
 $tbGaId = Add-Ctl $gbNot 'TextBox' @{ Location = (P 180 187); Size = (S 110 23) }
 [void](Add-Ctl $gbNot 'Label' @{ Text = 'Token'; Location = (P 298 191); AutoSize = $true })
