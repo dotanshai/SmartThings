@@ -36,6 +36,13 @@ function Send-Report($title, $text) {
       Invoke-RestMethod -Uri "$base/waInstance$($cfg.greenapi.idInstance)/sendMessage/$($cfg.greenapi.token)" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($gaBody)) | Out-Null
     } catch { Write-Log "Green-API failed: $($_.Exception.Message)" }
   }
+  if ($cfg.ntfy -and $cfg.ntfy.topic) {
+    try {
+      $srv = if ($cfg.ntfy.server) { ([string]$cfg.ntfy.server).TrimEnd('/') } else { 'https://ntfy.sh' }
+      $ntBody = @{ topic = [string]$cfg.ntfy.topic; title = $title; message = $text; tags = @('warning') } | ConvertTo-Json -Compress
+      Invoke-RestMethod -Uri $srv -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($ntBody)) | Out-Null
+    } catch { Write-Log "ntfy failed: $($_.Exception.Message)" }
+  }
   if ($cfg.pushover -and $cfg.pushover.token -and $cfg.pushover.userKey) {
     try {
       $msg = if ($text.Length -gt 1000) { $text.Substring(0, 1000) } else { $text }

@@ -1,6 +1,6 @@
 # SmartThings Offline Report (PC version)
 
-A daily message listing your **offline SmartThings devices**, sent to **Telegram**, **Pushover** and/or **WhatsApp** (free via [CallMeBot](https://www.callmebot.com), personal use).
+A daily message listing your **offline SmartThings devices**, sent to **ntfy** (free push app), **Telegram**, **Pushover** and/or **WhatsApp** (free via [CallMeBot](https://www.callmebot.com), personal use).
 Runs on your own Windows PC using the official SmartThings CLI and your own login, so **no paid SmartThings API plan is needed**.
 
 Example message:

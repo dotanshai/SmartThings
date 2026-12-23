@@ -34,7 +34,7 @@ $tbCli = Add-Ctl $gbCli 'TextBox' @{ Location = (P 110 22); Size = (S 420 23) }
 $btnBrowse = Add-Ctl $gbCli 'Button' @{ Text = 'Browse...'; Location = (P 536 20); Size = (S 80 26) }
 $btnCheck = Add-Ctl $gbCli 'Button' @{ Text = 'Check login'; Location = (P 622 20); Size = (S 145 26) }
 
-$gbNot = Add-Ctl $form 'GroupBox' @{ Text = 'Notifications'; Location = (P 10 72); Size = (S 780 254) }
+$gbNot = Add-Ctl $form 'GroupBox' @{ Text = 'Notifications'; Location = (P 10 72); Size = (S 780 288) }
 [void](Add-Ctl $gbNot 'Label' @{ Text = 'Message language'; Location = (P 12 27); AutoSize = $true })
 $cbLang = Add-Ctl $gbNot 'ComboBox' @{ Location = (P 130 23); Size = (S 120 23); DropDownStyle = 'DropDownList' }
 [void]$cbLang.Items.AddRange(@('Hebrew', 'English'))
@@ -74,17 +74,22 @@ $tbGaPhone = Add-Ctl $gbNot 'TextBox' @{ Location = (P 180 221); Size = (S 270 2
 $btnGaHelp = Add-Ctl $gbNot 'Button' @{ Text = 'How?'; Location = (P 662 185); Size = (S 105 26) }
 
 $tt = New-Object Windows.Forms.ToolTip; $tt.SetToolTip($chkWa, 'WhatsApp via CallMeBot - free, personal use. Uses the Phone + API key on this row.'); $tt.SetToolTip($chkGa, 'WhatsApp via GREEN-API - free Developer plan. Uses the Instance, Token, Phone and URL on these rows.')
-$gbSch = Add-Ctl $form 'GroupBox' @{ Text = 'Schedule'; Location = (P 10 332); Size = (S 780 52) }
+$chkNt = Add-Ctl $gbNot 'CheckBox' @{ Text = 'ntfy (free)'; Location = (P 12 256); Size = (S 100 22) }
+[void](Add-Ctl $gbNot 'Label' @{ Text = 'Topic'; Location = (P 110 259); AutoSize = $true })
+$tbNtTopic = Add-Ctl $gbNot 'TextBox' @{ Location = (P 180 255); Size = (S 270 23) }
+$btnNtNew = Add-Ctl $gbNot 'Button' @{ Text = 'New topic'; Location = (P 460 253); Size = (S 110 26) }
+$btnNtHelp = Add-Ctl $gbNot 'Button' @{ Text = 'How?'; Location = (P 662 253); Size = (S 105 26) }
+$gbSch = Add-Ctl $form 'GroupBox' @{ Text = 'Schedule'; Location = (P 10 366); Size = (S 780 52) }
 [void](Add-Ctl $gbSch 'Label' @{ Text = 'Daily report at'; Location = (P 12 24); AutoSize = $true })
 $nud = Add-Ctl $gbSch 'NumericUpDown' @{ Location = (P 110 21); Size = (S 50 23); Minimum = 0; Maximum = 23 }
 [void](Add-Ctl $gbSch 'Label' @{ Text = ':00'; Location = (P 164 24); AutoSize = $true })
 $chkWake = Add-Ctl $gbSch 'CheckBox' @{ Text = 'Wake the PC from sleep to send the report'; Location = (P 220 22); Size = (S 400 22) }
 
-$gbDev = Add-Ctl $form 'GroupBox' @{ Text = 'Devices - tick to exclude from the report, click a column title to sort'; Location = (P 10 390); Size = (S 780 296) }
+$gbDev = Add-Ctl $form 'GroupBox' @{ Text = 'Devices - tick to exclude from the report, click a column title to sort'; Location = (P 10 424); Size = (S 780 262) }
 $btnScan = Add-Ctl $gbDev 'Button' @{ Text = 'Scan devices'; Location = (P 12 22); Size = (S 120 28) }
 $lblScan = Add-Ctl $gbDev 'Label' @{ Text = ''; Location = (P 140 28); Size = (S 250 20) }
 $prog = Add-Ctl $gbDev 'ProgressBar' @{ Location = (P 400 24); Size = (S 367 22) }
-$lv = Add-Ctl $gbDev 'ListView' @{ Location = (P 12 58); Size = (S 756 228); View = 'Details'; CheckBoxes = $true; FullRowSelect = $true; GridLines = $true }
+$lv = Add-Ctl $gbDev 'ListView' @{ Location = (P 12 58); Size = (S 756 194); View = 'Details'; CheckBoxes = $true; FullRowSelect = $true; GridLines = $true }
 [void]$lv.Columns.Add('Device (tick = exclude)', 330); [void]$lv.Columns.Add('Room', 230); [void]$lv.Columns.Add('Status', 160)
 if (-not ('LvSorter' -as [type])) {
 Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @"
@@ -122,6 +127,7 @@ if ($cfg -and $cfg.telegram) { $chkTg.Checked = $true; $tbTgTok.Text = $cfg.tele
 if ($cfg -and $cfg.pushover) { $chkPo.Checked = $true; $tbPoTok.Text = $cfg.pushover.token; $tbPoKey.Text = $cfg.pushover.userKey; $cbSound.Text = $cfg.pushover.sound }
 if ($cfg -and $cfg.whatsapp) { $chkWa.Checked = $true; $tbWaPhone.Text = [string]$cfg.whatsapp.phone; $tbWaKey.Text = [string]$cfg.whatsapp.apiKey }
 if ($cfg -and $cfg.greenapi) { $chkGa.Checked = $true; $tbGaId.Text = [string]$cfg.greenapi.idInstance; $tbGaTok.Text = [string]$cfg.greenapi.token; if ($cfg.greenapi.apiUrl) { $tbGaUrl.Text = [string]$cfg.greenapi.apiUrl }; $tbGaPhone.Text = [string]$cfg.greenapi.phone }
+if ($cfg -and $cfg.ntfy) { $chkNt.Checked = $true; $tbNtTopic.Text = [string]$cfg.ntfy.topic }
 $t = Get-ScheduledTask -TaskName $TASK -ErrorAction SilentlyContinue
 if ($t) { try { $nud.Value = ([datetime]$t.Triggers[0].StartBoundary).Hour } catch { $nud.Value = 5 }; $chkWake.Checked = [bool]$t.Settings.WakeToRun; $lblStatus.Text = "Scheduled task found: daily at $($nud.Value):00. $($script:excluded.Count) device(s) excluded." }
 else { $nud.Value = 5; $chkWake.Checked = $true; $lblStatus.Text = 'Not scheduled yet. Fill in the settings and click Save & schedule.' }
@@ -197,7 +203,7 @@ $btnScan.Add_Click({
 function Save-All {
   $exe = $tbCli.Text.Trim('"')
   if (-not (Test-Path $exe)) { Msg 'smartthings.exe not found.'; return $false }
-  if (-not $chkTg.Checked -and -not $chkPo.Checked -and -not $chkWa.Checked -and -not $chkGa.Checked) { Msg 'Choose at least one: Telegram, Pushover, WhatsApp or Green-API.'; return $false }
+  if (-not $chkTg.Checked -and -not $chkPo.Checked -and -not $chkWa.Checked -and -not $chkGa.Checked -and -not $chkNt.Checked) { Msg 'Choose at least one: ntfy, Telegram, Pushover, WhatsApp or Green-API.'; return $false }
   if ($chkWa.Checked -and (-not $tbWaPhone.Text.Trim() -or -not $tbWaKey.Text.Trim())) { Msg 'WhatsApp needs your phone number and CallMeBot API key.'; return $false }
   if ($chkTg.Checked -and (-not $tbTgTok.Text.Trim() -or -not $tbTgChat.Text.Trim())) { Msg 'Telegram needs a bot token and a chat ID.'; return $false }
   if ($chkPo.Checked -and (-not $tbPoTok.Text.Trim() -or -not $tbPoKey.Text.Trim())) { Msg 'Pushover needs an app token and a user key.'; return $false }
@@ -205,9 +211,11 @@ function Save-All {
   $tg = $null; if ($chkTg.Checked) { $tg = [ordered]@{ token = $tbTgTok.Text.Trim(); chatId = $tbTgChat.Text.Trim() } }
   $po = $null; if ($chkPo.Checked) { $po = [ordered]@{ token = $tbPoTok.Text.Trim(); userKey = $tbPoKey.Text.Trim(); sound = $cbSound.Text.Trim() } }
   if ($chkGa.Checked -and (-not $tbGaId.Text.Trim() -or -not $tbGaTok.Text.Trim() -or -not $tbGaPhone.Text.Trim())) { Msg 'Green-API needs Instance, Token and Phone.'; return $false }
+  if ($chkNt.Checked -and -not $tbNtTopic.Text.Trim()) { Msg 'ntfy needs a topic - click New topic.'; return $false }
+  $nt = $null; if ($chkNt.Checked) { $nt = [ordered]@{ server = 'https://ntfy.sh'; topic = $tbNtTopic.Text.Trim() } }
   $ga = $null; if ($chkGa.Checked) { $ga = [ordered]@{ apiUrl = $tbGaUrl.Text.Trim(); idInstance = $tbGaId.Text.Trim(); token = $tbGaTok.Text.Trim(); phone = $tbGaPhone.Text.Trim() } }
   $wa = $null; if ($chkWa.Checked) { $wa = [ordered]@{ phone = $tbWaPhone.Text.Trim(); apiKey = $tbWaKey.Text.Trim() } }
-  $new = [ordered]@{ cli = $exe; lang = $(if ($cbLang.SelectedIndex -eq 1) { 'en' } else { 'he' }); telegram = $tg; pushover = $po; whatsapp = $wa; greenapi = $ga; excluded = @($script:excluded) }
+  $new = [ordered]@{ cli = $exe; lang = $(if ($cbLang.SelectedIndex -eq 1) { 'en' } else { 'he' }); telegram = $tg; pushover = $po; whatsapp = $wa; greenapi = $ga; ntfy = $nt; excluded = @($script:excluded) }
   [IO.File]::WriteAllText($cfgPath, ($new | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false)))
   $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$report`""
   $trg = New-ScheduledTaskTrigger -Daily -At ([datetime]::Today.AddHours([int]$nud.Value))
@@ -221,6 +229,8 @@ function Save-All {
 $btnWaHelp.Add_Click({ Msg "Free WhatsApp messages via CallMeBot (personal use):`n`n1. Open callmebot.com and follow the WhatsApp setup: add the CallMeBot number to your contacts and send it the activation message from WhatsApp.`n2. The bot replies with your API key (if not within 2 minutes, try again after 24 hours).`n3. Enter your phone number with country code (e.g. +972501234567) and the key here."; Start-Process 'https://www.callmebot.com' })
 $btnTgHelp.Add_Click({ Msg "Free Telegram bot - 1 minute:`n`n1. In Telegram, open @BotFather (opening now) and send /newbot.`n2. Choose a name, then a username that ends with 'bot'.`n3. Copy the token BotFather sends you and paste it into Bot token.`n4. Open YOUR new bot, press Start (or send 'hi'), then click Detect chat.`n5. Tick Telegram and click Send test now."; Start-Process 'https://t.me/BotFather' })
 $btnGaHelp.Add_Click({ Msg "WhatsApp via GREEN-API (free Developer plan):`n`n1. Sign up at console.green-api.com (opening now) and create an instance on the free Developer plan.`n2. Click QR and scan it with the SENDER WhatsApp: Settings > Linked devices > Link a device.`n   Use a second number (e.g. WhatsApp Business / spare SIM) - messages you send to yourself don't notify.`n3. Copy idInstance, apiTokenInstance and apiUrl into Instance, Token and URL.`n4. Put the RECEIVING number (with country code) in Phone.`n5. Tick Green-API and click Send test now."; Start-Process 'https://console.green-api.com' })
+$btnNtNew.Add_Click({ $tbNtTopic.Text = 'st-offline-' + (-join ((48..57) + (97..122) | Get-Random -Count 16 | ForEach-Object { [char]$_ })); $chkNt.Checked = $true; Set-Status 'New private topic created - subscribe to it in the ntfy app.' })
+$btnNtHelp.Add_Click({ Msg "Free push notifications with ntfy (no account needed):`n`n1. Install the ntfy app on your phone (Google Play / App Store) - opening ntfy.sh now.`n2. Click New topic here (or keep the existing one). Keep it secret - topic names are public.`n3. In the ntfy app tap + and subscribe to EXACTLY this topic name.`n4. Tick ntfy (free) and click Send test now."; Start-Process 'https://ntfy.sh' })
 $btnSave.Add_Click({ [void](Save-All) })
 $btnTest.Add_Click({
   if (-not (Save-All)) { return }
