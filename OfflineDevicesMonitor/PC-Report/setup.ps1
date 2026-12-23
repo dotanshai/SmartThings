@@ -26,9 +26,14 @@ if ((Read-Host "Use Pushover? (y/n) [n]") -eq 'y') {
   Write-Host "Create an application at https://pushover.net/apps/build and copy its API token. Your User Key is on the pushover.net home page."
   $po = [ordered]@{ token = (Read-Host "Application API token").Trim(); userKey = (Read-Host "User Key").Trim(); sound = (Read-Host "Sound name (empty = default)").Trim() }
 }
-if (-not $tg -and -not $po) { Write-Host "No notification channel chosen." -ForegroundColor Red; exit 1 }
+$wa = $null
+if ((Read-Host "Use WhatsApp (free via CallMeBot)? (y/n) [n]") -eq 'y') {
+  Write-Host "Open callmebot.com, follow the WhatsApp setup (add the bot, send the activation message) and copy the API key it sends you."
+  $wa = [ordered]@{ phone = (Read-Host "Your WhatsApp number with country code, e.g. +972501234567").Trim(); apiKey = (Read-Host "CallMeBot API key").Trim() }
+}
+if (-not $tg -and -not $po -and -not $wa) { Write-Host "No notification channel chosen." -ForegroundColor Red; exit 1 }
 $hour = Read-Host "Daily report hour 0-23 [5]"; if ($hour -notmatch '^\d{1,2}$' -or [int]$hour -gt 23) { $hour = 5 }
-$cfg = [ordered]@{ cli = $cli; lang = $lang; telegram = $tg; pushover = $po; excluded = @() }
+$cfg = [ordered]@{ cli = $cli; lang = $lang; telegram = $tg; pushover = $po; whatsapp = $wa; excluded = @() }
 if ((Read-Host "Scan now to choose devices to exclude (offline on purpose)? Takes a few minutes. (y/n) [y]") -ne 'n') {
   $devs = @()
   try { $tmp = ((& $cli devices -j 2>$null) -join "`n") | ConvertFrom-Json; $devs = @($tmp) } catch {}

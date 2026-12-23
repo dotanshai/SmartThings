@@ -1,6 +1,6 @@
 # SmartThings Offline Report (PC version)
 
-A daily message listing your **offline SmartThings devices**, sent to **Telegram** and/or **Pushover**.
+A daily message listing your **offline SmartThings devices**, sent to **Telegram**, **Pushover** and/or **WhatsApp** (free via [CallMeBot](https://www.callmebot.com), personal use).
 Runs on your own Windows PC using the official SmartThings CLI and your own login, so **no paid SmartThings API plan is needed**.
 
 Example message:
@@ -24,7 +24,7 @@ Later, open the settings with the **SmartThings Offline Report** icon on your de
 ## Requirements
 - Windows PC that is on or asleep at the report time (it wakes the PC), and stays signed in to Windows
 - [SmartThings CLI](https://github.com/SmartThingsCommunity/smartthings-cli/releases) (`smartthings.exe`)
-- A Telegram bot (free, created with @BotFather) and/or a Pushover account
+- A Telegram bot (free, created with @BotFather), a Pushover account, and/or a free CallMeBot WhatsApp API key
 
 ## Setup
 1. Download this folder (`setup.ps1` and `offline-report.ps1`) to a folder on your PC.
