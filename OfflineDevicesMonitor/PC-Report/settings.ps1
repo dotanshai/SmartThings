@@ -40,7 +40,8 @@ $cbLang = Add-Ctl $gbNot 'ComboBox' @{ Location = (P 130 23); Size = (S 120 23);
 [void]$cbLang.Items.AddRange(@('Hebrew', 'English'))
 $chkTg = Add-Ctl $gbNot 'CheckBox' @{ Text = 'Telegram'; Location = (P 12 58); Size = (S 90 22) }
 [void](Add-Ctl $gbNot 'Label' @{ Text = 'Bot token'; Location = (P 110 61); AutoSize = $true })
-$tbTgTok = Add-Ctl $gbNot 'TextBox' @{ Location = (P 180 57); Size = (S 270 23) }
+$tbTgTok = Add-Ctl $gbNot 'TextBox' @{ Location = (P 180 57); Size = (S 200 23) }
+$btnTgHelp = Add-Ctl $gbNot 'Button' @{ Text = 'How?'; Location = (P 386 55); Size = (S 64 26) }
 [void](Add-Ctl $gbNot 'Label' @{ Text = 'Chat ID'; Location = (P 460 61); AutoSize = $true })
 $tbTgChat = Add-Ctl $gbNot 'TextBox' @{ Location = (P 515 57); Size = (S 140 23) }
 $btnDetect = Add-Ctl $gbNot 'Button' @{ Text = 'Detect chat'; Location = (P 662 55); Size = (S 105 26) }
@@ -203,6 +204,7 @@ function Save-All {
   return $true
 }
 $btnWaHelp.Add_Click({ Msg "Free WhatsApp messages via CallMeBot (personal use):`n`n1. Open callmebot.com and follow the WhatsApp setup: add the CallMeBot number to your contacts and send it the activation message from WhatsApp.`n2. The bot replies with your API key (if not within 2 minutes, try again after 24 hours).`n3. Enter your phone number with country code (e.g. +972501234567) and the key here."; Start-Process 'https://www.callmebot.com' })
+$btnTgHelp.Add_Click({ Msg "Free Telegram bot - 1 minute:`n`n1. In Telegram, open @BotFather (opening now) and send /newbot.`n2. Choose a name, then a username that ends with 'bot'.`n3. Copy the token BotFather sends you and paste it into Bot token.`n4. Open YOUR new bot, press Start (or send 'hi'), then click Detect chat.`n5. Tick Telegram and click Send test now."; Start-Process 'https://t.me/BotFather' })
 $btnSave.Add_Click({ [void](Save-All) })
 $btnTest.Add_Click({
   if (-not (Save-All)) { return }
