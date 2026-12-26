@@ -1,0 +1,31 @@
+name: ps5
+components:
+  - id: main
+    capabilities:
+      - id: switch
+        version: 1
+      - id: perfectworld33337.ps5Status
+        version: 1
+      - id: perfectworld33337.ps5Debug
+        version: 1
+      - id: refresh
+        version: 1
+    categories:
+      - name: Switch
+preferences:
+  - title: "Poll interval (seconds)"
+    name: pollSeconds
+    description: "How often the hub checks the PS5"
+    required: true
+    preferenceType: integer
+    definition:
+      minimum: 5
+      maximum: 300
+      default: 15
+  - title: "Debug info"
+    name: debugMode
+    description: "Show connection details on the device page (turn off when done)"
+    required: false
+    preferenceType: boolean
+    definition:
+      default: false

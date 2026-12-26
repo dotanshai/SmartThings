@@ -1,0 +1,7 @@
+name: 'PS5 Activity Switch SD'
+packageKey: 'ps5-sd'
+description: 'Shows if a PlayStation 5 is on, in rest mode or off. Local only, nothing to install on the console.'
+vendorSupportInformation: 'https://github.com/dotanshai/SmartThings'
+permissions:
+  lan: {}
+  discovery: {}

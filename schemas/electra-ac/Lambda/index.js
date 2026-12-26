@@ -571,7 +571,7 @@ async function syncOne(rec) {
         if (recent) st.oper = recent;
         out.push({
           externalDeviceId: id,
-          states: stateToStates(st, id, kindOf(rec, id), await (async () => { const { sp } = resolveSetpoints(rec, id, st.oper); await saveSetpoints(rec, id, sp); return sp; })()).map(x => ({
+          states: stateToStates(st, id, kindOf(rec, id), await (async () => { const { sp } = resolveSetpoints(rec, id, st.oper); await saveSetpoints(rec, id, sp); return sp; })()).filter(x => x.value !== null).map(x => ({
             component: 'main', capability: x.capability, attribute: x.attribute, value: x.value,
             ...(x.unit ? { unit: x.unit } : {})
           }))
@@ -865,11 +865,29 @@ async function setV4(ids, toV4, ver = '4') {
   return out;
 }
 
+// Debug helper: returns Electra's raw state for given device ids. Invoke with {"debugState":["<electraId>"]}.
+async function debugState(ids) {
+  const out = {};
+  for (const rec of await scanAllRecords()) {
+    const mine = (rec.knownDeviceIds || []).filter(id => ids.includes(id));
+    if (!mine.length || !rec.tokenEnc) continue;
+    await withElectra(rec.accessToken, rec, async (s) => {
+      for (const id of mine) {
+        const st = await s.getState(id);
+        out[id] = { timeDelta: st.timeDelta, dev: (await s.listDevices()).find(x => String(x.id) === id) || null, oper: st.oper, measured: st.measured, rat: st.rat, lastSent: (rec.lastSent && rec.lastSent[id]) || null, sp: (rec.deviceSetpoints || {})[id] || null };
+      }
+    });
+  }
+  console.log('DEBUGSTATE', JSON.stringify(out));
+  return out;
+}
+
 exports.handler = async (event, context) => {
   if (event.source === 'aws.events' || event.sync === true) return runSync();
   if (Array.isArray(event.migrateV4)) return setV4(event.migrateV4.map(String), true);
   if (Array.isArray(event.revertV4)) return setV4(event.revertV4.map(String), false);
   if (Array.isArray(event.migrateV5)) return setV4(event.migrateV5.map(String), true, '5');
+  if (Array.isArray(event.debugState)) return debugState(event.debugState.map(String));
 
   if (event.requestContext) {
     const path = event.rawPath || event.path || '';
