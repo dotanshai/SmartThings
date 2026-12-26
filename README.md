@@ -54,18 +54,18 @@ Install from the **Shai D. Shared Drivers** channel:
 ## Schema Connectors (cloud, AWS Lambda)
 | Integration | Install | Link valid until | Source |
 |---|---|---|---|
-| ARAD Water Meter | [Invite link](https://invitations.smartthings.com/schemaApp/2603bf6b-b9bb-4b12-ba47-2ba10dd2cd1c) | 2026-12-28 | [code](schemas/arad-water-meter) |
-| Dolphin Boiler | [Invite link](https://invitations.smartthings.com/schemaApp/01bf1b64-0407-4404-b7d4-7868fea86e90) | 2026-12-28 | [code](schemas/dolphin-boiler) |
-| IEC Electric Meter | [Invite link](https://invitations.smartthings.com/schemaApp/bfa6ae90-3d2a-49ec-91b3-a73b450db3c9) | 2026-12-28 | [code](schemas/iec-electric-meter) |
-| LG ThinQ Laundry | [Invite link](https://invitations.smartthings.com/schemaApp/3668caff-6ae6-49af-9ddf-f7a539644681) | 2026-12-28 | [code](schemas/lg-thinq-laundry) |
-| LG ThinQ Fridge | [Invite link](https://invitations.smartthings.com/schemaApp/c1375c10-a249-408c-9f1f-79e06fb9e97f) | 2026-12-28 | [code](schemas/lg-thinq-fridge) |
-| Shabbat Switch | [Invite link](https://invitations.smartthings.com/schemaApp/ef7c080a-7215-457a-84fb-39455a7ae041) | 2026-12-28 | [code](schemas/shabbat-switch) |
-| Tadiran AC | [Invite link](https://invitations.smartthings.com/schemaApp/fc555213-b82c-4ec7-b9b1-07b5e5961172) | 2026-12-28 | [code](schemas/tadiran-ac) |
-| Tornado AC | [Invite link](https://invitations.smartthings.com/schemaApp/e5a4a84a-76f6-480c-bd6b-21e4377ced26) | 2026-12-28 | [code](schemas/tornado-ac) |
-| Electra AC | [Invite link](https://invitations.smartthings.com/schemaApp/e31442ac-699e-4312-af7f-aaa1e7e4f8c7) | 2026-12-28 | [code](schemas/electra-ac) |
-| Oref Alert (Pikud HaOref) | [Invite link](https://invitations.smartthings.com/schemaApp/d65b4e00-1f64-4265-83e9-6e6ad4c1fd0c) | 2026-12-28 | [docs](schemas/oref-alert) |
-| PalGate | [Invite link](https://invitations.smartthings.com/schemaApp/59ea7b2a-b98e-43fe-91b9-f3640dac5f92) | 2026-12-28 | [code](schemas/palgate) |
-| Xiaomi Heater | [Invite link](https://invitations.smartthings.com/schemaApp/f0d6dce5-5a29-43e0-bde4-93a7b9791555) | 2027-01-07 | [code](schemas/xiaomi-heater) |
+| ARAD Water Meter | [Invite link](https://invitations.smartthings.com/schemaApp/b689ab1a-6af4-42ea-b199-c8c927efb067) | 2027-01-25 | [code](schemas/arad-water-meter) |
+| Dolphin Boiler | [Invite link](https://invitations.smartthings.com/schemaApp/a1c030bd-90a9-4c7d-a2ec-ce9fb258398e) | 2027-01-25 | [code](schemas/dolphin-boiler) |
+| IEC Electric Meter | [Invite link](https://invitations.smartthings.com/schemaApp/9e771ef1-750a-47b4-8f37-49fd5f8dda94) | 2027-01-25 | [code](schemas/iec-electric-meter) |
+| LG ThinQ Laundry | [Invite link](https://invitations.smartthings.com/schemaApp/a1784d65-05ba-450e-981f-d195fd30d53b) | 2027-01-25 | [code](schemas/lg-thinq-laundry) |
+| LG ThinQ Fridge | [Invite link](https://invitations.smartthings.com/schemaApp/3685075b-4945-4a2a-a959-349997fe4047) | 2027-01-25 | [code](schemas/lg-thinq-fridge) |
+| Shabbat Switch | [Invite link](https://invitations.smartthings.com/schemaApp/9b814422-c32c-4676-adec-80fb174d3f76) | 2027-01-25 | [code](schemas/shabbat-switch) |
+| Tadiran AC | [Invite link](https://invitations.smartthings.com/schemaApp/d0d854bd-537b-493e-b33e-1de5a709d1b1) | 2027-01-25 | [code](schemas/tadiran-ac) |
+| Tornado AC | [Invite link](https://invitations.smartthings.com/schemaApp/68fbcd26-4649-41f4-90d8-5dc2f3ee526e) | 2027-01-25 | [code](schemas/tornado-ac) |
+| Electra AC | [Invite link](https://invitations.smartthings.com/schemaApp/0d8189cc-2c94-40d8-8191-65d932d2d708) | 2027-01-25 | [code](schemas/electra-ac) |
+| Oref Alert (Pikud HaOref) | [Invite link](https://invitations.smartthings.com/schemaApp/761a8031-ff19-46ac-87f1-f98f9a2bc799) | 2027-01-25 | [docs](schemas/oref-alert) |
+| PalGate | [Invite link](https://invitations.smartthings.com/schemaApp/18513b60-f0b9-4124-963d-d31addbceb21) | 2027-01-25 | [code](schemas/palgate) |
+| Xiaomi Heater | [Invite link](https://invitations.smartthings.com/schemaApp/057788d1-3a0d-417a-a370-d8ec064bb95e) | 2027-01-25 | [code](schemas/xiaomi-heater) |
 
 > ### ⚠️ LG ThinQ Laundry / Fridge setup — IMPORTANT
 > **In the login form, enter the country your LG ACCOUNT is registered in — NOT the country where the appliance is.**
