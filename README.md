@@ -4,6 +4,9 @@
 
 Free SmartThings integrations for the Israeli and global SmartThings community.
 
+### 🆕 New: [PS5 Activity Switch SD](drivers/ps5-sd)
+Shows if your PlayStation 5 is on, in rest mode or off, for use in Routines. Runs locally on the hub, nothing to install on the console. Read only - it does not turn the PS5 on or off.
+
 ### 🆕 New: [Zigbee Water Valve SD](drivers/zigbee-water-valve-sd)
 For battery Tuya TS0049 water valves / irrigation timers (Haozee, Moes). Open / close, battery, adjustable auto-close time (or no timer), minutes left on the tile, and a hub backup that closes the valve if it stays open.
 
@@ -40,6 +43,7 @@ Install from the **Shai D. Shared Drivers** channel:
 | Generic Google TV | [LAN](drivers/generic-google-tv#supported-devices) |
 | LG TV webOS | [LAN](drivers/lg-tv-webos#supported-devices) |
 | ONVIF Camera NVR SD (Hikvision) | [LAN](drivers/onvif-camera-nvr-sd#supported-devices) |
+| PS5 Activity Switch SD | [LAN](drivers/ps5-sd#supported-devices) |
 | RF Cloner 8ch (Tuya) | [1 Zigbee model](drivers/rf-cloner-8ch#supported-devices) |
 | Zigbee Water Valve SD | [5 Zigbee models](drivers/zigbee-water-valve-sd#supported-devices) |
 | Zigbee Leakage Sensor SD | [30 Zigbee models](drivers/zigbee-leakage-sensor-sd#supported-devices) |
@@ -129,6 +133,7 @@ The **Mesh** tab is built from neighbor tables reported by routers (plugs, switc
 | Generic Google TV |  | [source](drivers/generic-google-tv) |
 | LG TV webOS |  | [source](drivers/lg-tv-webos) |
 | ONVIF Camera NVR SD |  | [source](drivers/onvif-camera-nvr-sd) |
+| PS5 Activity Switch SD |  | [source](drivers/ps5-sd) |
 | WiFi Presence SD |  | [source](drivers/wifi-presence-sd) |
 | Zigbee Water Valve SD |  | [source](drivers/zigbee-water-valve-sd) |
 | Zigbee Leakage Sensor SD |  | [source](drivers/zigbee-leakage-sensor-sd) |
