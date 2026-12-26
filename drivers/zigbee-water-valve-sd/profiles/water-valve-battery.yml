@@ -1,0 +1,80 @@
+name: water-valve-battery
+components:
+  - id: main
+    capabilities:
+      - id: valve
+        version: 1
+      - id: vehiclepatch55148.valveTimer
+        version: 1
+      - id: battery
+        version: 1
+      - id: vehiclepatch55148.signalMetrics
+        version: 1
+      - id: refresh
+        version: 1
+    categories:
+      - name: Irrigation
+preferences:
+  - name: autoClose
+    title: "Auto-close minutes (0 = no timer)"
+    description: "The valve closes by itself after this time, 0-1440 minutes"
+    required: false
+    preferenceType: integer
+    definition:
+      minimum: 0
+      maximum: 1440
+      default: 10
+metadata:
+  deviceType: Irrigation
+  ocfDeviceType: x.com.st.d.irrigation
+  deviceTypeId: Irrigation
+deviceConfig:
+  dashboard:
+    states:
+      - component: main
+        capability: valve
+        version: 1
+        group: main
+        composite: true
+      - component: main
+        capability: vehiclepatch55148.valveTimer
+        version: 1
+        group: main
+        values:
+          - label: " {{timerInfo.value}}"
+        composite: true
+    actions:
+      - component: main
+        capability: valve
+        version: 1
+        group: main
+        composite: true
+    basicPlus: []
+  detailView:
+    - component: main
+      capability: valve
+      version: 1
+    - component: main
+      capability: vehiclepatch55148.valveTimer
+      version: 1
+    - component: main
+      capability: battery
+      version: 1
+    - component: main
+      capability: vehiclepatch55148.signalMetrics
+      version: 1
+    - component: main
+      capability: refresh
+      version: 1
+  automation:
+    conditions:
+      - component: main
+        capability: valve
+        version: 1
+      - component: main
+        capability: battery
+        version: 1
+    actions:
+      - component: main
+        capability: valve
+        version: 1

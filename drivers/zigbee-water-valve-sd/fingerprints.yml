@@ -1,0 +1,26 @@
+zigbeeManufacturer:
+  - id: "_TZ3000_kz1anoi8/TS0049"
+    deviceLabel: Haozee Water Valve
+    manufacturer: _TZ3000_kz1anoi8
+    model: TS0049
+    deviceProfileName: water-valve-battery
+  - id: "_TZ3000_ogjpfoyn/TS0049"
+    deviceLabel: Moes Water Valve
+    manufacturer: _TZ3000_ogjpfoyn
+    model: TS0049
+    deviceProfileName: water-valve-battery
+  - id: "_TZ3000_cjfmu5he/TS0049"
+    deviceLabel: Moes Water Valve
+    manufacturer: _TZ3000_cjfmu5he
+    model: TS0049
+    deviceProfileName: water-valve-battery
+  - id: "_TZ3000_mq4wujmp/TS0049"
+    deviceLabel: Moes Water Valve
+    manufacturer: _TZ3000_mq4wujmp
+    model: TS0049
+    deviceProfileName: water-valve-battery
+  - id: "_TZ3000_5af5r192/TS0049"
+    deviceLabel: Moes Water Valve
+    manufacturer: _TZ3000_5af5r192
+    model: TS0049
+    deviceProfileName: water-valve-battery

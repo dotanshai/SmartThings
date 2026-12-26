@@ -1,0 +1,6 @@
+name: "Zigbee Water Valve SD"
+packageKey: "zigbee-water-valve-sd"
+description: "Battery Tuya TS0049 water valve / irrigation timer (Haozee, Moes) with adjustable auto-close time"
+vendorSupportInformation: "https://github.com/dotanshai/SmartThings"
+permissions:
+  zigbee: {}

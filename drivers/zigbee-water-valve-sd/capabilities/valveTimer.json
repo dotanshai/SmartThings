@@ -1,0 +1,1 @@
+{"name":"Valve Timer","attributes":{"timerInfo":{"schema":{"type":"object","properties":{"value":{"type":"string","maxLength":60}},"additionalProperties":false,"required":["value"]}}},"commands":{}}

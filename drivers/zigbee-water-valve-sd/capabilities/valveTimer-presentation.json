@@ -1,0 +1,1 @@
+{"dashboard":{"states":[{"label":"{{timerInfo.value}}"}],"actions":[]},"detailView":[{"label":"Timer","displayType":"state","state":{"label":"{{timerInfo.value}}"}}],"automation":{"conditions":[],"actions":[]}}

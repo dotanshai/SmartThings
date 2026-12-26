@@ -4,6 +4,9 @@
 
 Free SmartThings integrations for the Israeli and global SmartThings community.
 
+### 🆕 New: [Zigbee Water Valve SD](drivers/zigbee-water-valve-sd)
+For battery Tuya TS0049 water valves / irrigation timers (Haozee, Moes). Open / close, battery, adjustable auto-close time (or no timer), minutes left on the tile, and a hub backup that closes the valve if it stays open.
+
 ### 🆕 New: [Matter RVC SD - robot vacuums](drivers/matter-rvc-sd)
 For Matter robot vacuums (tested on Ecovacs T50). Go Home now ends the cleaning job, so the robot docks as Charging instead of Paused - room selection and the next Start work again. Switch from the stock driver without re-pairing.
 
@@ -38,6 +41,7 @@ Install from the **Shai D. Shared Drivers** channel:
 | LG TV webOS | [LAN](drivers/lg-tv-webos#supported-devices) |
 | ONVIF Camera NVR SD (Hikvision) | [LAN](drivers/onvif-camera-nvr-sd#supported-devices) |
 | RF Cloner 8ch (Tuya) | [1 Zigbee model](drivers/rf-cloner-8ch#supported-devices) |
+| Zigbee Water Valve SD | [5 Zigbee models](drivers/zigbee-water-valve-sd#supported-devices) |
 | Zigbee Leakage Sensor SD | [30 Zigbee models](drivers/zigbee-leakage-sensor-sd#supported-devices) |
 | Zigbee Multi Switch Light Curtain SD | [20 Zigbee models](drivers/zigbee-multi-switch-light-curtain-sd#supported-devices) |
 | Zigbee Multi Switch Child SD (source only, not in channel) | [14 Zigbee models](drivers/zigbee-multi-switch-child-sd#supported-devices) |
@@ -126,6 +130,7 @@ The **Mesh** tab is built from neighbor tables reported by routers (plugs, switc
 | LG TV webOS |  | [source](drivers/lg-tv-webos) |
 | ONVIF Camera NVR SD |  | [source](drivers/onvif-camera-nvr-sd) |
 | WiFi Presence SD |  | [source](drivers/wifi-presence-sd) |
+| Zigbee Water Valve SD |  | [source](drivers/zigbee-water-valve-sd) |
 | Zigbee Leakage Sensor SD |  | [source](drivers/zigbee-leakage-sensor-sd) |
 | Z-Wave Window Treatment SD LAN | ✓ Z-Wave route | [source](drivers/zwave-window-treatment-sd-lan) |
 | ZXT-120 SD | ✓ Z-Wave route | [source](drivers/zxt-120-sd) |
