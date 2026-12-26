@@ -83,7 +83,10 @@ $gbSch = Add-Ctl $form 'GroupBox' @{ Text = 'Schedule'; Location = (P 10 366); S
 [void](Add-Ctl $gbSch 'Label' @{ Text = 'Daily report at'; Location = (P 12 24); AutoSize = $true })
 $nud = Add-Ctl $gbSch 'NumericUpDown' @{ Location = (P 110 21); Size = (S 50 23); Minimum = 0; Maximum = 23 }
 [void](Add-Ctl $gbSch 'Label' @{ Text = ':00'; Location = (P 164 24); AutoSize = $true })
-$chkWake = Add-Ctl $gbSch 'CheckBox' @{ Text = 'Wake the PC from sleep to send the report'; Location = (P 220 22); Size = (S 400 22) }
+$chkWake = Add-Ctl $gbSch 'CheckBox' @{ Text = 'Wake the PC from sleep'; Location = (P 200 22); Size = (S 200 22) }
+[void](Add-Ctl $gbSch 'Label' @{ Text = 'Low battery below'; Location = (P 430 24); AutoSize = $true })
+$nudBat = Add-Ctl $gbSch 'NumericUpDown' @{ Location = (P 550 21); Size = (S 50 23); Minimum = 0; Maximum = 100 }
+[void](Add-Ctl $gbSch 'Label' @{ Text = '%  (0 = off)'; Location = (P 604 24); AutoSize = $true })
 
 $gbDev = Add-Ctl $form 'GroupBox' @{ Text = 'Devices - tick to exclude from the report, click a column title to sort'; Location = (P 10 424); Size = (S 780 262) }
 $btnScan = Add-Ctl $gbDev 'Button' @{ Text = 'Scan devices'; Location = (P 12 22); Size = (S 120 28) }
@@ -128,6 +131,8 @@ if ($cfg -and $cfg.pushover) { $chkPo.Checked = $true; $tbPoTok.Text = $cfg.push
 if ($cfg -and $cfg.whatsapp) { $chkWa.Checked = $true; $tbWaPhone.Text = [string]$cfg.whatsapp.phone; $tbWaKey.Text = [string]$cfg.whatsapp.apiKey }
 if ($cfg -and $cfg.greenapi) { $chkGa.Checked = $true; $tbGaId.Text = [string]$cfg.greenapi.idInstance; $tbGaTok.Text = [string]$cfg.greenapi.token; if ($cfg.greenapi.apiUrl) { $tbGaUrl.Text = [string]$cfg.greenapi.apiUrl }; $tbGaPhone.Text = [string]$cfg.greenapi.phone }
 if ($cfg -and $cfg.ntfy) { $chkNt.Checked = $true; $tbNtTopic.Text = [string]$cfg.ntfy.topic }
+$tt.SetToolTip($nudBat, 'Also list devices whose battery is below this % (0 = off). Offline and excluded devices are skipped.')
+$nudBat.Value = if ($cfg -and $null -ne $cfg.battery) { [int]$cfg.battery } else { 0 }
 $t = Get-ScheduledTask -TaskName $TASK -ErrorAction SilentlyContinue
 if ($t) { try { $nud.Value = ([datetime]$t.Triggers[0].StartBoundary).Hour } catch { $nud.Value = 5 }; $chkWake.Checked = [bool]$t.Settings.WakeToRun; $lblStatus.Text = "Scheduled task found: daily at $($nud.Value):00. $($script:excluded.Count) device(s) excluded." }
 else { $nud.Value = 5; $chkWake.Checked = $true; $lblStatus.Text = 'Not scheduled yet. Fill in the settings and click Save & schedule.' }
@@ -215,7 +220,7 @@ function Save-All {
   $nt = $null; if ($chkNt.Checked) { $nt = [ordered]@{ server = 'https://ntfy.sh'; topic = $tbNtTopic.Text.Trim() } }
   $ga = $null; if ($chkGa.Checked) { $ga = [ordered]@{ apiUrl = $tbGaUrl.Text.Trim(); idInstance = $tbGaId.Text.Trim(); token = $tbGaTok.Text.Trim(); phone = $tbGaPhone.Text.Trim() } }
   $wa = $null; if ($chkWa.Checked) { $wa = [ordered]@{ phone = $tbWaPhone.Text.Trim(); apiKey = $tbWaKey.Text.Trim() } }
-  $new = [ordered]@{ cli = $exe; lang = $(if ($cbLang.SelectedIndex -eq 1) { 'en' } else { 'he' }); telegram = $tg; pushover = $po; whatsapp = $wa; greenapi = $ga; ntfy = $nt; excluded = @($script:excluded) }
+  $new = [ordered]@{ cli = $exe; lang = $(if ($cbLang.SelectedIndex -eq 1) { 'en' } else { 'he' }); telegram = $tg; pushover = $po; whatsapp = $wa; greenapi = $ga; ntfy = $nt; battery = [int]$nudBat.Value; excluded = @($script:excluded) }
   [IO.File]::WriteAllText($cfgPath, ($new | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false)))
   $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$report`""
   $trg = New-ScheduledTaskTrigger -Daily -At ([datetime]::Today.AddHours([int]$nud.Value))

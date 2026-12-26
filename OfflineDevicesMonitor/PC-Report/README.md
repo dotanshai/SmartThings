@@ -10,7 +10,12 @@ Example message:
     • Kitchen – Leak sensor
     • Office – Window sensor
 
-Nothing is sent when everything is online.
+    🔋 Low battery (< 20%):
+    • Entrance – Door sensor (12%)
+
+Optional **low battery** alert: set *Low battery below %* in the settings window (0 = off) to also list battery devices under that level.
+
+Nothing is sent when everything is online and no battery is low.
 
 ## Quick install
 1. Download the [SmartThings CLI](https://github.com/SmartThingsCommunity/smartthings-cli/releases) (`smartthings.exe`).

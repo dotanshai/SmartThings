@@ -11,9 +11,9 @@ function Invoke-Cli([string[]]$a) {
   try { return (($out -join "`n") | ConvertFrom-Json) } catch { return $null }
 }
 if ($cfg.lang -eq 'en') {
-  $T = @{ title = 'SmartThings – offline devices'; ok = 'All devices are online ✓'; err = 'Error: could not read the device list. The SmartThings CLI may need to sign in again.' }
+  $T = @{ title = 'SmartThings – offline devices'; bat = 'Low battery'; batT = 'SmartThings – low battery'; ok = 'All devices are online ✓'; err = 'Error: could not read the device list. The SmartThings CLI may need to sign in again.' }
 } else {
-  $T = @{ title = 'SmartThings – מכשירים לא מחוברים'; ok = 'כל המכשירים מחוברים ✓'; err = 'שגיאה: לא ניתן לקרוא את רשימת המכשירים. ייתכן שצריך להתחבר מחדש ל-SmartThings CLI.' }
+  $T = @{ title = 'SmartThings – מכשירים לא מחוברים'; bat = 'סוללה חלשה'; batT = 'SmartThings – סוללה חלשה'; ok = 'כל המכשירים מחוברים ✓'; err = 'שגיאה: לא ניתן לקרוא את רשימת המכשירים. ייתכן שצריך להתחבר מחדש ל-SmartThings CLI.' }
 }
 function Send-Report($title, $text) {
   if ($cfg.telegram -and $cfg.telegram.token -and $cfg.telegram.chatId) {
@@ -61,19 +61,31 @@ foreach ($l in @(Invoke-Cli @('locations', '-j'))) {
   foreach ($r in @(Invoke-Cli @('locations:rooms', '-l', $l.locationId, '-j'))) { if ($r.roomId) { $rooms[[string]$r.roomId] = $r.name } }
 }
 $ex = @($cfg.excluded)
-$lines = @()
+$batMin = 0; if ($null -ne $cfg.battery) { $batMin = [int]$cfg.battery }
+$lines = @(); $bat = @()
 foreach ($d in $devices) {
   if ($ex -contains $d.deviceId) { continue }
+  $name = if ($d.label) { $d.label } else { $d.name }
+  $room = $rooms[[string]$d.roomId]
+  $who = if ($room) { "$room – $name" } else { "$name" }
   $h = Invoke-Cli @('devices:health', $d.deviceId, '-j')
-  if ($h -and $h.state -eq 'OFFLINE') {
-    $name = if ($d.label) { $d.label } else { $d.name }
-    $room = $rooms[[string]$d.roomId]
-    $lines += $(if ($room) { "• $room – $name" } else { "• $name" })
+  if ($h -and $h.state -eq 'OFFLINE') { $lines += "• $who"; continue }
+  if ($batMin -gt 0) {
+    $comp = @($d.components | Where-Object { @($_.capabilities | ForEach-Object { $_.id }) -contains 'battery' }) | Select-Object -First 1
+    if ($comp) {
+      $s = Invoke-Cli @('devices:status', $d.deviceId, '-j')
+      $v = $null; try { $v = $s.components.($comp.id).battery.battery.value } catch {}
+      if ($null -ne $v -and "$v" -ne '' -and [double]$v -lt $batMin) { $bat += "• $who ($([int]$v)%)" }
+    }
   }
 }
-$lines = @($lines | Sort-Object)
-if ($lines.Count -gt 0) { Send-Report "$($T.title) ($($lines.Count))" ($lines -join "`n") }
+$lines = @($lines | Sort-Object); $bat = @($bat | Sort-Object)
+$parts = @(); if ($lines.Count -gt 0) { $parts += ($lines -join "`n") }
+if ($bat.Count -gt 0) { $parts += ("🔋 $($T.bat) (< $batMin%):`n" + ($bat -join "`n")) }
+if ($lines.Count -gt 0) { $ttl = "$($T.title) ($($lines.Count))"; if ($bat.Count -gt 0) { $ttl += " + 🔋$($bat.Count)" } }
+elseif ($bat.Count -gt 0) { $ttl = "$($T.batT) ($($bat.Count))" }
+if ($parts.Count -gt 0) { Send-Report $ttl ($parts -join "`n`n") }
 elseif ($Force) { Send-Report $T.title $T.ok }
-Write-Log "OK: $($devices.Count) devices, $($lines.Count) offline"
+Write-Log "OK: $($devices.Count) devices, $($lines.Count) offline$(if ($batMin -gt 0) { ", $($bat.Count) battery < $batMin%" })"
 $all = @(Get-Content $log -Encoding UTF8)
 if ($all.Count -gt 300) { $all | Select-Object -Last 200 | Set-Content $log -Encoding UTF8 }
