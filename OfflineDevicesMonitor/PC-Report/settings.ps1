@@ -1,4 +1,6 @@
 ﻿Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+# own taskbar button with our icon (instead of being grouped under PowerShell)
+try { if (-not ('ST.AppId' -as [type])) { Add-Type -Namespace ST -Name AppId -MemberDefinition '[DllImport("shell32.dll")] public static extern int SetCurrentProcessExplicitAppUserModelID([MarshalAs(UnmanagedType.LPWStr)] string id);' }; [void][ST.AppId]::SetCurrentProcessExplicitAppUserModelID('ShaiD.SmartThingsOfflineReport') } catch {}
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $dir = $PSScriptRoot
