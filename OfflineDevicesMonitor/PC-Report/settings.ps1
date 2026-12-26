@@ -93,7 +93,7 @@ $btnScan = Add-Ctl $gbDev 'Button' @{ Text = 'Scan devices'; Location = (P 12 22
 $lblScan = Add-Ctl $gbDev 'Label' @{ Text = ''; Location = (P 140 28); Size = (S 250 20) }
 $prog = Add-Ctl $gbDev 'ProgressBar' @{ Location = (P 400 24); Size = (S 367 22) }
 $lv = Add-Ctl $gbDev 'ListView' @{ Location = (P 12 58); Size = (S 756 194); View = 'Details'; CheckBoxes = $true; FullRowSelect = $true; GridLines = $true }
-[void]$lv.Columns.Add('Device (tick = exclude)', 330); [void]$lv.Columns.Add('Room', 230); [void]$lv.Columns.Add('Status', 160)
+[void]$lv.Columns.Add('Device (tick = exclude)', 300); [void]$lv.Columns.Add('Room', 210); [void]$lv.Columns.Add('Status', 120); [void]$lv.Columns.Add('Battery', 90)
 if (-not ('LvSorter' -as [type])) {
 Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @"
 using System; using System.Collections; using System.Windows.Forms;
@@ -103,7 +103,10 @@ public class LvSorter : IComparer {
     ListViewItem x = (ListViewItem)a, y = (ListViewItem)b;
     string s1 = Col < x.SubItems.Count ? x.SubItems[Col].Text : "";
     string s2 = Col < y.SubItems.Count ? y.SubItems[Col].Text : "";
-    int r = String.Compare(s1, s2, StringComparison.CurrentCultureIgnoreCase);
+    double n1, n2; int r;
+    bool b1 = Double.TryParse(s1.TrimEnd('%'), out n1), b2 = Double.TryParse(s2.TrimEnd('%'), out n2);
+    if (b1 && b2) r = n1.CompareTo(n2); else if (b1) r = -1; else if (b2) r = 1;
+    else r = String.Compare(s1, s2, StringComparison.CurrentCultureIgnoreCase);
     if (r == 0) r = String.Compare(x.Text, y.Text, StringComparison.CurrentCultureIgnoreCase);
     return r * Order;
   }
@@ -143,9 +146,9 @@ if (Test-Path $scanPath) {
     $snap = Get-Content $scanPath -Raw -Encoding UTF8 | ConvertFrom-Json
     $lv.BeginUpdate()
     foreach ($row in @($snap.items)) {
-      $it = New-Object Windows.Forms.ListViewItem([string]$row.name); [void]$it.SubItems.Add([string]$row.room); [void]$it.SubItems.Add([string]$row.state)
+      $it = New-Object Windows.Forms.ListViewItem([string]$row.name); [void]$it.SubItems.Add([string]$row.room); [void]$it.SubItems.Add([string]$row.state); [void]$it.SubItems.Add([string]$row.battery)
       $it.Tag = [string]$row.id; $it.Checked = ($script:excluded -contains [string]$row.id)
-      if ($row.state -eq 'OFFLINE') { $it.ForeColor = [Drawing.Color]::Firebrick }
+      if ($row.state -eq 'OFFLINE') { $it.ForeColor = [Drawing.Color]::Firebrick } elseif ($nudBat.Value -gt 0 -and "$($row.battery)" -match '^\d+' -and [int]$Matches[0] -lt $nudBat.Value) { $it.ForeColor = [Drawing.Color]::DarkOrange }
       [void]$lv.Items.Add($it)
     }
     $lv.EndUpdate()
@@ -186,9 +189,10 @@ $btnScan.Add_Click({
   $devs = @($devs)
   $rooms = @{}
   foreach ($l in @(CliJson @('locations', '-j'))) { if ($l.locationId) { foreach ($r in @(CliJson @('locations:rooms', '-l', $l.locationId, '-j'))) { if ($r.roomId) { $rooms[[string]$r.roomId] = $r.name } } } }
-  $rows = @($devs | ForEach-Object { [pscustomobject]@{ id = $_.deviceId; name = $(if ($_.label) { $_.label } else { $_.name }); room = [string]$rooms[[string]$_.roomId] } } | Sort-Object room, name)
+  $rows = @($devs | ForEach-Object { [pscustomobject]@{ id = $_.deviceId; name = $(if ($_.label) { $_.label } else { $_.name }); room = [string]$rooms[[string]$_.roomId]; bat = [string](@($_.components | Where-Object { @($_.capabilities | ForEach-Object { $_.id }) -contains 'battery' }) | Select-Object -First 1).id } } | Sort-Object room, name)
+  $batComp = @{}; foreach ($row in $rows) { if ($row.bat) { $batComp[[string]$row.id] = $row.bat } }
   $lv.BeginUpdate()
-  foreach ($row in $rows) { $it = New-Object Windows.Forms.ListViewItem([string]$row.name); [void]$it.SubItems.Add($row.room); [void]$it.SubItems.Add('...'); $it.Tag = $row.id; $it.Checked = ($script:excluded -contains $row.id); [void]$lv.Items.Add($it) }
+  foreach ($row in $rows) { $it = New-Object Windows.Forms.ListViewItem([string]$row.name); [void]$it.SubItems.Add($row.room); [void]$it.SubItems.Add('...'); [void]$it.SubItems.Add(''); $it.Tag = $row.id; $it.Checked = ($script:excluded -contains $row.id); [void]$lv.Items.Add($it) }
   $lv.EndUpdate()
   $prog.Maximum = [Math]::Max(1, $lv.Items.Count); $prog.Value = 0; $off = 0
   foreach ($it in @($lv.Items)) {
@@ -196,11 +200,16 @@ $btnScan.Add_Click({
     $h = CliJson @('devices:health', [string]$it.Tag, '-j')
     $st = if ($h -and $h.state) { [string]$h.state } else { '?' }
     $it.SubItems[2].Text = $st
+    $bc = $batComp[[string]$it.Tag]
+    if ($bc) {
+      $s = CliJson @('devices:status', [string]$it.Tag, '-j'); $v = $null; try { $v = $s.components.($bc).battery.battery.value } catch {}
+      if ($null -ne $v -and "$v" -ne '') { $it.SubItems[3].Text = "$([int]$v)%"; if ($st -ne 'OFFLINE' -and $nudBat.Value -gt 0 -and [int]$v -lt $nudBat.Value) { $it.ForeColor = [Drawing.Color]::DarkOrange } }
+    }
     if ($st -eq 'OFFLINE') { $it.ForeColor = [Drawing.Color]::Firebrick; $off++ }
     $prog.Value++; $lblScan.Text = "$($prog.Value)/$($lv.Items.Count) checked, $off offline"
     [Windows.Forms.Application]::DoEvents()
   }
-  $snap = [ordered]@{ date = (Get-Date -Format 'yyyy-MM-dd HH:mm'); items = @($lv.Items | ForEach-Object { [ordered]@{ id = [string]$_.Tag; name = $_.Text; room = $_.SubItems[1].Text; state = $_.SubItems[2].Text } }) }
+  $snap = [ordered]@{ date = (Get-Date -Format 'yyyy-MM-dd HH:mm'); items = @($lv.Items | ForEach-Object { [ordered]@{ id = [string]$_.Tag; name = $_.Text; room = $_.SubItems[1].Text; state = $_.SubItems[2].Text; battery = $_.SubItems[3].Text } }) }
   [IO.File]::WriteAllText($scanPath, ($snap | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding($false)))
   $script:sorter.Col = 2; $script:sorter.Order = 1; $lv.ListViewItemSorter = $script:sorter; $lv.Sort(); Set-Status "Scan done: $off offline. Tick devices to exclude, then click Save & schedule."
   $btnScan.Enabled = $true
