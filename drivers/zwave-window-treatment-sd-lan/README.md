@@ -28,6 +28,10 @@ The slider sends the exact level - the FGR-224 moves there using its own calibra
 - The driver needs both `zwave` and `lan` permissions (for the "(App)" device).
 - Other blinds supported by Mariano's driver work as in the original.
 
+## What's added for Springs / Bali / Graber shades
+
+- **Preset position (%)** - new setting on the shade (0-100, default 50). The Preset button moves the shade to that level instead of its stored favourite. Respects the Reverse setting. Applies to Springs Window Shade (026E/4353/5A31) and Springs Roller Shade (026E/5253/5A31). No "(App)" device is created for these. Tested by a community user on a Bali CSZ1 cellular shade.
+
 ## Supported Devices
 
 22 Z-Wave fingerprints.

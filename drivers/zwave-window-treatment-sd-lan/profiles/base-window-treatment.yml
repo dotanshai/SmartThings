@@ -67,3 +67,12 @@ preferences:
       minLength: 0
       maxLength: 100
       default: ""
+  - name: "presetLevel"
+    title: "Preset position (%)"
+    description: "Where the Preset button moves the shade (0-100%). Default: 50"
+    required: false
+    preferenceType: integer
+    definition:
+      minimum: 0
+      maximum: 100
+      default: 50

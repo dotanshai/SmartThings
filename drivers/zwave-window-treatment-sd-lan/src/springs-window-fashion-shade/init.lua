@@ -47,8 +47,16 @@ local capability_handlers = {}
 --- @param device st.zwave.Device
 --- @param command table ST level capability command
 function capability_handlers.preset_position(driver, device)
+  -- SD: go to the "Preset position (%)" setting; without it, the shade's own stored favourite (0xFF)
+  local value = SwitchMultilevel.value.ON_ENABLE
+  local level = device.preferences.presetLevel
+  if level ~= nil then
+    level = math.max(0, math.min(level, 100))
+    if device.preferences.reverse then level = 100 - level end
+    value = math.min(level, 99)
+  end
   local set = SwitchMultilevel:Set({
-    value = SwitchMultilevel.value.ON_ENABLE,
+    value = value,
     duration = constants.DEFAULT_DIMMING_DURATION
   })
   local get = SwitchMultilevel:Get({})
