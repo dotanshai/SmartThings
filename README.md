@@ -44,6 +44,7 @@ Install from the **Shai D. Shared Drivers** channel:
 | LG TV webOS | [LAN](drivers/lg-tv-webos#supported-devices) |
 | ONVIF Camera NVR SD (Hikvision) | [LAN](drivers/onvif-camera-nvr-sd#supported-devices) |
 | PS5 Activity Switch SD | [LAN](drivers/ps5-sd#supported-devices) |
+| PC Activity SD | [Windows PC (LAN)](drivers/pc-activity-sd) |
 | RF Cloner 8ch (Tuya) | [1 Zigbee model](drivers/rf-cloner-8ch#supported-devices) |
 | Zigbee Water Valve SD | [5 Zigbee models](drivers/zigbee-water-valve-sd#supported-devices) |
 | Zigbee Leakage Sensor SD | [30 Zigbee models](drivers/zigbee-leakage-sensor-sd#supported-devices) |
@@ -135,6 +136,7 @@ The **Mesh** tab is built from neighbor tables reported by routers (plugs, switc
 | LG TV webOS |  | [source](drivers/lg-tv-webos) |
 | ONVIF Camera NVR SD |  | [source](drivers/onvif-camera-nvr-sd) |
 | PS5 Activity Switch SD |  | [source](drivers/ps5-sd) |
+| PC Activity SD |  | [source](drivers/pc-activity-sd) |
 | WiFi Presence SD |  | [source](drivers/wifi-presence-sd) |
 | Band Buttons SD |  | [source](drivers/band-buttons-sd) |
 | Zigbee Water Valve SD |  | [source](drivers/zigbee-water-valve-sd) |
