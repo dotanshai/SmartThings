@@ -53,6 +53,7 @@ Install from the **Shai D. Shared Drivers** channel:
 | Zigbee Siren SD | [13 Zigbee models](drivers/zigbee-siren-sd#supported-devices) |
 | Z-Wave Window Treatment SD LAN | [22 Z-Wave models](drivers/zwave-window-treatment-sd-lan#supported-devices) |
 | WiFi Presence SD | [Any phone (LAN)](drivers/wifi-presence-sd#supported-devices) |
+| Band Buttons SD (Xiaomi Band) | [Xiaomi Smart Band via Notify (LAN)](drivers/band-buttons-sd) |
 | ZXT-120 SD (Remotec AC IR) | [1 Z-Wave model](drivers/zxt-120-sd#supported-devices) |
 | Matter RVC SD (robot vacuums) | [Matter robot vacuums](drivers/matter-rvc-sd#supported-devices) |
 | Switcher Breeze | [LAN](drivers/switcher-breeze#supported-devices) |
@@ -135,6 +136,7 @@ The **Mesh** tab is built from neighbor tables reported by routers (plugs, switc
 | ONVIF Camera NVR SD |  | [source](drivers/onvif-camera-nvr-sd) |
 | PS5 Activity Switch SD |  | [source](drivers/ps5-sd) |
 | WiFi Presence SD |  | [source](drivers/wifi-presence-sd) |
+| Band Buttons SD |  | [source](drivers/band-buttons-sd) |
 | Zigbee Water Valve SD |  | [source](drivers/zigbee-water-valve-sd) |
 | Zigbee Leakage Sensor SD |  | [source](drivers/zigbee-leakage-sensor-sd) |
 | Z-Wave Window Treatment SD LAN | ✓ Z-Wave route | [source](drivers/zwave-window-treatment-sd-lan) |
