@@ -121,6 +121,8 @@ exports.handler = async (event) => {
   if (method === 'POST' && path.endsWith('/authorize')) return idempotent('post:' + crypto.createHash('sha256').update(event.body || '').digest('hex'), () => handleAuthorizePost(event));
   if (method === 'POST' && path.endsWith('/token')) return handleToken(event);
   if (method === 'GET' && path.endsWith('/oauth-in-callback')) return idempotent('cb:' + ((event.queryStringParameters || {}).code || crypto.randomUUID()), () => handleOAuthInCallback(event));
+  if (method === 'GET' && path.endsWith('/fridge')) return fridgeSetupGet(event);
+  if (method === 'POST' && path.endsWith('/fridge')) return fridgeSetupPost(event);
   console.warn(`No route matched for ${method} ${path}`);
   return { statusCode: 404, body: 'Not found' };
 };
@@ -956,6 +958,207 @@ async function handleCitySubmit(form) {
   console.log(`City install: ${place.label} (${place.latitude},${place.longitude}) tz=${place.timezone}`);
   // Reuse the existing confirmation step (no fridge chosen, no OAuth-In tokens).
   return handleFridgeSubmit(new URLSearchParams({ pendingId, fridgeDeviceId: '' }));
+}
+
+// ---- Fridge Sabbath-mode setup page (SmartThings Rules API). The token the user
+// pastes is used once during the request, and is never stored or logged. ----
+const ST_API = 'https://api.smartthings.com/v1';
+const FRIDGE_RULE_NAMES = { on: 'Shabbat Switch to Fridge Sabbath on', off: 'Shabbat Switch to Fridge Sabbath off' };
+
+function fridgeParseForm(event) {
+  let b = event.body || '';
+  if (event.isBase64Encoded) b = Buffer.from(b, 'base64').toString('utf8');
+  const out = {};
+  for (const pair of b.split('&')) {
+    if (!pair) continue;
+    const i = pair.indexOf('=');
+    const k = decodeURIComponent((i < 0 ? pair : pair.slice(0, i)).replace(/\+/g, ' '));
+    const v = i < 0 ? '' : decodeURIComponent(pair.slice(i + 1).replace(/\+/g, ' '));
+    out[k] = v;
+  }
+  return out;
+}
+
+function fridgeText(lang) {
+  if (lang === 'he') {
+    return {
+      title: 'הגדרת מצב שבת במקרר',
+      step1: 'התקינו קודם את Shabbat Switch (באותו מיקום של מקרר הסמסונג).',
+      step2: 'בכתובת <b>account.smartthings.com/tokens</b> צרו טוקן עם כל ההרשאות של Devices, Locations ו-Rules.',
+      step3: 'הדביקו אותו כאן.',
+      privacy: 'הטוקן משמש פעם אחת ליצירת שני כללים בחשבון SmartThings שלכם (הפעלת Shabbat Switch מפעילה מצב שבת במקרר, וכיבוי מכבה אותו). הוא לא נשמר ולא נרשם. מחקו את הטוקן אחר כך.',
+      tokenLabel: 'טוקן SmartThings',
+      create: 'צור כללים',
+      remove: 'הסר כללים',
+      badToken: 'זה לא נראה כמו טוקן של SmartThings (אמורים להיות 36 תווים: אותיות, ספרות ומקפים).',
+      badAuth: 'SmartThings דחה את הטוקן. ייתכן שפג תוקפו (תוקף 24 שעות) או שחסרות לו הרשאות Devices, Locations ו-Rules. צרו טוקן חדש ונסו שוב.',
+      noPair: 'לא נמצאו יחד מקרר סמסונג עם מצב שבת ו-Shabbat Switch באותו מיקום בחשבון. ודאו ש-Shabbat Switch מותקן באותו מיקום של המקרר.',
+      pickIntro: 'נמצאה יותר מהתאמה אחת. בחרו את המקרר:',
+      pickBtn: 'המשך',
+      doneTitle: 'הושלם',
+      done: 'הושלם. עכשיו Shabbat Switch שולט במצב שבת במקרר: מצב שבת נדלק כשהמתג נדלק ונכבה כשהוא נכבה.',
+      already: 'הכללים כבר קיימים. לא בוצע שינוי.',
+      removed: 'כללים שהוסרו: ',
+      failed: 'אירעה שגיאה בתקשורת עם SmartThings. נסו שוב בעוד רגע.',
+      deleteToken: 'מחקו עכשיו את הטוקן בכתובת account.smartthings.com/tokens.',
+      back: 'חזרה'
+    };
+  }
+  return {
+    title: 'Fridge Sabbath mode setup',
+    step1: 'First install the Shabbat Switch (in the same location as your Samsung fridge).',
+    step2: 'At <b>account.smartthings.com/tokens</b> create a token with all permissions for Devices, Locations and Rules.',
+    step3: 'Paste it below.',
+    privacy: 'The token is used once to create two SmartThings rules in your own account (Shabbat Switch on turns the fridge Sabbath mode on, and off turns it off). It is never stored or logged. Delete the token afterwards.',
+    tokenLabel: 'SmartThings token',
+    create: 'Create the rules',
+    remove: 'Remove the rules',
+    badToken: 'That does not look like a SmartThings token (it should be 36 characters: letters, digits and dashes).',
+    badAuth: 'SmartThings rejected the token. It may have expired (tokens last 24 hours) or lacks Devices, Locations and Rules permissions. Create a new one and try again.',
+    noPair: 'Could not find both a Samsung fridge with Sabbath mode and a Shabbat Switch in the same location of this account. Make sure the Shabbat Switch is installed in the same location as the fridge.',
+    pickIntro: 'More than one match was found. Choose the fridge to use:',
+    pickBtn: 'Continue',
+    doneTitle: 'Done',
+    done: 'Done. The Shabbat Switch now controls the fridge Sabbath mode: on when the switch turns on, off when it turns off.',
+    already: 'The rules already exist. Nothing changed.',
+    removed: 'Rules removed: ',
+    failed: 'Something went wrong while talking to SmartThings. Please try again in a moment.',
+    deleteToken: 'Please delete the token now at account.smartthings.com/tokens.',
+    back: 'Back'
+  };
+}
+
+function fridgeHtml(title, body, lang) {
+  return { statusCode: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' }, body: htmlPage(title, body, lang) };
+}
+
+function fridgeMessage(t, lang, text, isError) {
+  const style = isError ? ' style="color:#b00020"' : '';
+  return fridgeHtml(t.title, `<p${style}>${text}</p><p class="hint"><a href="/fridge?lang=${lang}">${t.back}</a></p>`, lang);
+}
+
+function fridgeSetupGet(event) {
+  const lang = detectLanguage(event);
+  const t = fridgeText(lang);
+  const body = `
+    <ol>
+      <li>${t.step1}</li>
+      <li>${t.step2}</li>
+      <li>${t.step3}</li>
+    </ol>
+    <form method="POST" action="/fridge" accept-charset="UTF-8">
+      <input type="hidden" name="lang" value="${lang}">
+      <label>${t.tokenLabel}</label>
+      <input type="password" name="token" autocomplete="off" required style="width:100%;padding:8px;font-size:16px;margin-top:6px;box-sizing:border-box;direction:ltr;">
+      <button type="submit" name="action" value="create">${t.create}</button>
+      <button type="submit" name="action" value="remove" style="background:#888;">${t.remove}</button>
+    </form>
+    <p class="hint">${t.privacy}</p>`;
+  return fridgeHtml(t.title, body, lang);
+}
+
+async function fridgeSetupPost(event) {
+  let form;
+  try { form = fridgeParseForm(event); } catch (e) { form = {}; }
+  const lang = (form.lang === 'he' || form.lang === 'en') ? form.lang : detectLanguage(event);
+  const t = fridgeText(lang);
+  const token = String(form.token || '').trim();
+  if (!/^[0-9a-fA-F-]{36}$/.test(token)) return fridgeMessage(t, lang, t.badToken, true);
+
+  const hdr = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  async function st(method, path, body) {
+    const res = await fetch(ST_API + path, { method, headers: hdr, body: body ? JSON.stringify(body) : undefined });
+    const text = await res.text();
+    let json = null;
+    try { json = text ? JSON.parse(text) : null; } catch (e) { json = null; }
+    return { ok: res.ok, status: res.status, json };
+  }
+
+  try {
+    const fr = await st('GET', '/devices?capability=samsungce.sabbathMode');
+    if (fr.status === 401 || fr.status === 403) return fridgeMessage(t, lang, t.badAuth, true);
+    if (!fr.ok) throw new Error('devices status ' + fr.status);
+    const sw = await st('GET', '/devices?capability=switch');
+    if (!sw.ok) throw new Error('switches status ' + sw.status);
+
+    const fridges = (fr.json && fr.json.items) || [];
+    const switches = ((sw.json && sw.json.items) || []).filter(d => String(d.name || '').indexOf('Shabbat Switch') === 0);
+    const pairs = [];
+    for (const f of fridges) {
+      for (const s of switches) {
+        if (f.locationId && f.locationId === s.locationId) pairs.push({ f: f.deviceId, s: s.deviceId, l: f.locationId, label: f.label || f.name || 'Fridge' });
+      }
+    }
+    console.log('Fridge setup: fridges=' + fridges.length + ' switches=' + switches.length + ' pairs=' + pairs.length + ' action=' + (form.action || 'create'));
+    if (!pairs.length) return fridgeMessage(t, lang, t.noPair, true);
+
+    let pair = null;
+    if (form.pick) {
+      try { const p = JSON.parse(form.pick); pair = pairs.find(x => x.f === p.f && x.s === p.s) || null; } catch (e) { pair = null; }
+    } else if (pairs.length === 1) {
+      pair = pairs[0];
+    }
+    if (!pair) {
+      const options = pairs.map((p, i) => `
+        <label style="display:block;font-weight:normal;margin:8px 0;">
+          <input type="radio" name="pick" value="${escapeHtml(JSON.stringify({ f: p.f, s: p.s }))}"${i === 0 ? ' checked' : ''}>
+          ${escapeHtml(p.label)}
+        </label>`).join('');
+      return fridgeHtml(t.title, `
+        <p>${t.pickIntro}</p>
+        <form method="POST" action="/fridge" accept-charset="UTF-8">
+          <input type="hidden" name="lang" value="${lang}">
+          <input type="hidden" name="token" value="${escapeHtml(token)}">
+          <input type="hidden" name="action" value="${form.action === 'remove' ? 'remove' : 'create'}">
+          ${options}
+          <button type="submit">${t.pickBtn}</button>
+        </form>`, lang);
+    }
+
+    const rl = await st('GET', '/rules?locationId=' + encodeURIComponent(pair.l));
+    if (!rl.ok) throw new Error('rules list status ' + rl.status);
+    const rules = Array.isArray(rl.json) ? rl.json : ((rl.json && rl.json.items) || []);
+    const mine = rules.filter(r => r && (r.name === FRIDGE_RULE_NAMES.on || r.name === FRIDGE_RULE_NAMES.off));
+
+    if (form.action === 'remove') {
+      let n = 0;
+      for (const r of mine) {
+        const d = await st('DELETE', '/rules/' + encodeURIComponent(r.id) + '?locationId=' + encodeURIComponent(pair.l));
+        if (d.ok) n++;
+      }
+      return fridgeHtml(t.doneTitle, `<p>${t.removed}${n}</p><p class="hint">${t.deleteToken}</p>`, lang);
+    }
+
+    const have = new Set(mine.map(r => r.name));
+    let made = 0;
+    for (const m of ['on', 'off']) {
+      const name = FRIDGE_RULE_NAMES[m];
+      if (have.has(name)) continue;
+      const rule = {
+        name,
+        actions: [{
+          if: {
+            equals: {
+              left: { device: { devices: [pair.s], component: 'main', capability: 'switch', attribute: 'switch', trigger: 'Always' } },
+              right: { string: m }
+            },
+            then: [{ command: { devices: [pair.f], commands: [{ component: 'main', capability: 'samsungce.sabbathMode', command: m }] } }]
+          }
+        }]
+      };
+      const r = await st('POST', '/rules?locationId=' + encodeURIComponent(pair.l), rule);
+      if (!r.ok) {
+        console.warn('Fridge rule create failed status=' + r.status);
+        return fridgeMessage(t, lang, t.failed, true);
+      }
+      made++;
+    }
+    const msg = made ? t.done : t.already;
+    return fridgeHtml(t.doneTitle, `<p>${msg}</p><p class="hint">${t.deleteToken}</p>`, lang);
+  } catch (e) {
+    console.error('Fridge setup error: ' + (e && e.message));
+    return fridgeMessage(t, lang, t.failed, true);
+  }
 }
 
 function jsonResponse(statusCode, obj) {
