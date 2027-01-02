@@ -64,10 +64,11 @@ def apply(mem, events, now, changes):
         if cur and cur["state"] == st:
             cur["since"] = now
             if aid and cur.get("aid") != aid:
+                newtitle = title != cur.get("title")
                 cur.update(title=title, cat=cat, aid=aid)
                 if st == "alert": cur["alertAid"] = aid
-                changes.append(a)
-                log(change=a, state=st, title=title, cat=cat, update=True)
+                if newtitle: changes.append(a)
+                if newtitle: log(change=a, state=st, title=title, cat=cat, update=True)
             continue
         mem[a] = {"state": st, "since": now, "title": title, "cat": cat, "aid": aid,
                   "alertAid": aid if st == "alert" else (cur or {}).get("alertAid")}
