@@ -28,11 +28,15 @@ def classify(title, cat=None):
     if str(cat or "") == "10": return "preAlert"
     return "alert"
 
+_seen = {}
 def fetch():
     try:
         body = http(OREF)
         if not body: return "oref", []
         j = json.loads(body)
+        if str(j.get("id")) != _seen.get("id"):
+            _seen["id"] = str(j.get("id"))
+            log(oref_msg=j.get("id"), cat=j.get("cat"), title=j.get("title"), desc=j.get("desc"), n=len(j.get("data") or []), areas=j.get("data"))
         return "oref", [(classify(j.get("title"), j.get("cat")), j.get("data") or [], j.get("title", ""),
                          str(j.get("cat", "")), str(j.get("id", "")))]
     except Exception as e:
