@@ -1,4 +1,5 @@
 import json, os, time, uuid, zlib, urllib.request
+from datetime import datetime
 import boto3
 from botocore.exceptions import ClientError
 from boto3.dynamodb.conditions import Attr
@@ -8,6 +9,9 @@ TABLE = os.environ.get("TABLE", "OrefAlert")
 tbl = boto3.resource("dynamodb").Table(TABLE)
 OREF = "https://www.oref.org.il/WarningMessages/alert/alerts.json"
 TZOFAR = "https://api.tzevaadom.co.il/notifications"
+HIST = "https://www.oref.org.il/warningMessages/alert/History/AlertsHistory.json"
+HIST_EVERY = int(os.environ.get("HIST_EVERY", "5"))
+HIST_WINDOW = int(os.environ.get("HIST_WINDOW", "120"))
 H = {"Referer": "https://www.oref.org.il/", "X-Requested-With": "XMLHttpRequest", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36", "Accept": "application/json, text/plain, */*", "Accept-Language": "he-IL,he;q=0.9"}
 POLL = float(os.environ.get("POLL_SEC", "2"))
 TIMEOUT = {"alert": int(os.environ.get("ALERT_TIMEOUT", "1800")),
@@ -53,6 +57,24 @@ def fetch():
         log(warn="tzofar", err=str(e))
         return "none", None
 
+def fetch_hist(now, window=None):
+    window = window or HIST_WINDOW
+    try:
+        body = http(HIST)
+        arr = json.loads(body) if body else []
+    except Exception as e:
+        log(warn="hist", err=str(e)); return []
+    tz = il_time().tzinfo
+    out = []
+    for r in arr:
+        try: ts = datetime.strptime(r["alertDate"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=tz).timestamp()
+        except Exception: continue
+        if now - ts > window: continue
+        title = r.get("title", "")
+        if str(r.get("category")) in ("13", "14") or classify(title) != "alert": continue
+        out.append((r.get("data"), title, str(r.get("category")), "h" + r["alertDate"] + title, ts))
+    return out
+
 def apply(mem, events, now, changes):
     best = {}
     for st, areas, title, cat, aid in events:
@@ -74,7 +96,7 @@ def apply(mem, events, now, changes):
                 if newtitle: changes.append(a)
                 if newtitle: log(change=a, state=st, title=title, cat=cat, update=True)
             continue
-        mem[a] = {"state": st, "since": now, "title": title, "cat": cat, "aid": aid,
+        mem[a] = {"state": st, "since": now, "start": now, "title": title, "cat": cat, "aid": aid,
                   "alertAid": aid if st == "alert" else (cur or {}).get("alertAid")}
         changes.append(a)
         log(change=a, state=st, title=title, cat=cat)
@@ -153,6 +175,9 @@ def handler(event, context):
             apply(mem, [(st, step["areas"], step["title"], "test", step["id"])], time.time(), [])
             out.append({"step": step["id"], "classified": st, "state": {a: r["state"] + " | " + r.get("title", "") for a, r in mem.items()}})
         return out
+    if "histtest" in event:
+        h = fetch_hist(time.time(), event["histtest"])
+        return {"found": len(h), "sample": [[a, t, cat] for a, t, cat, _, _ in h[:10]]}
     if "inject" in event:
         i = event["inject"]; installs_by_area(force=True)
         if not i.get("iid"): return {"error": "iid required - inject targets one device only"}
@@ -173,6 +198,15 @@ def handler(event, context):
             else:
                 src[s] = src.get(s, 0) + 1
                 apply(mem, ev, t0, changes)
+            if polls % HIST_EVERY == 0:
+                hev = []
+                for area, title, cat, aid, ts in fetch_hist(t0):
+                    cur = mem.get(area)
+                    if cur and (cur["state"] == "alert" or ts < cur.get("start", 0) - 5): continue
+                    hev.append(("alert", [area], title, cat, aid))
+                if hev:
+                    log(hist_catch=len(hev))
+                    apply(mem, hev, t0, changes)
             expire(mem, time.time(), changes)
             for a in changes:
                 try: notify(a, mem.get(a))
