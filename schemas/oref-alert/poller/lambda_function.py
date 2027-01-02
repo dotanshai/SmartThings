@@ -151,7 +151,7 @@ def handler(event, context):
         if not i.get("iid"): return {"error": "iid required - inject targets one device only"}
         rec = None if i.get("state") == "safe" else {"state": i["state"], "title": i.get("title", "TEST")}
         notify(i["area"], rec, i["iid"])
-        return {"injected": i["state"], "devices": len(installs_by_area().get(i["area"], []))}
+        return {"injected": i["state"], "devices": len([x for x in installs_by_area().get(i["area"], []) if x["iid"] == i["iid"]])}
     me = str(uuid.uuid4())
     if not acquire(me, context):
         log(info="lease busy, exiting"); return {"skipped": True}
