@@ -57,6 +57,8 @@ def apply(mem, events, now, changes):
                 best[a] = (st, title, cat, aid)
     for a, (st, title, cat, aid) in best.items():
         cur = mem.get(a)
+        if st == "preAlert" and cur and cur["state"] == "alert":  # no downgrade until ended
+            continue
         if st == "alert" and cur and cur["state"] == "ended" and cur.get("alertAid") == aid:
             continue
         if cur and cur["state"] == st:
