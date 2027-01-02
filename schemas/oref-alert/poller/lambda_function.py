@@ -21,10 +21,11 @@ def http(url):
     with urllib.request.urlopen(urllib.request.Request(url, headers=H), timeout=4) as r:
         return r.read().decode("utf-8-sig", "replace").strip()
 
-def classify(title):
+def classify(title, cat=None):
     t = title or ""
     if any(w in t for w in W_ENDED): return "ended"
     if any(w in t for w in W_PRE): return "preAlert"
+    if str(cat or "") == "10": return "preAlert"
     return "alert"
 
 def fetch():
@@ -32,7 +33,7 @@ def fetch():
         body = http(OREF)
         if not body: return "oref", []
         j = json.loads(body)
-        return "oref", [(classify(j.get("title")), j.get("data") or [], j.get("title", ""),
+        return "oref", [(classify(j.get("title"), j.get("cat")), j.get("data") or [], j.get("title", ""),
                          str(j.get("cat", "")), str(j.get("id", "")))]
     except Exception as e:
         log(warn="oref", err=str(e))
@@ -60,6 +61,11 @@ def apply(mem, events, now, changes):
             continue
         if cur and cur["state"] == st:
             cur["since"] = now
+            if aid and cur.get("aid") != aid:
+                cur.update(title=title, cat=cat, aid=aid)
+                if st == "alert": cur["alertAid"] = aid
+                changes.append(a)
+                log(change=a, state=st, title=title, cat=cat, update=True)
             continue
         mem[a] = {"state": st, "since": now, "title": title, "cat": cat, "aid": aid,
                   "alertAid": aid if st == "alert" else (cur or {}).get("alertAid")}
@@ -136,9 +142,9 @@ def handler(event, context):
     if "test" in event:
         mem, out = {}, []
         for step in event["test"]:
-            st = classify(step["title"])
+            st = classify(step["title"], step.get("cat"))
             apply(mem, [(st, step["areas"], step["title"], "test", step["id"])], time.time(), [])
-            out.append({"step": step["id"], "classified": st, "state": {a: r["state"] for a, r in mem.items()}})
+            out.append({"step": step["id"], "classified": st, "state": {a: r["state"] + " | " + r.get("title", "") for a, r in mem.items()}})
         return out
     if "inject" in event:
         i = event["inject"]; installs_by_area(force=True)
